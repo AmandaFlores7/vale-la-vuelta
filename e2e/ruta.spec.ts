@@ -60,7 +60,8 @@ test('lo escrito antes de que lleguen los precios no se pierde', async ({ page }
   await expect(page.getByRole('heading', { name: 'Cargando precios…' })).toBeVisible();
   // El botón se habilita recién con datos: que esté deshabilitado confirma que la isla ya corre.
   await expect(page.getByRole('button', { name: 'Salir desde aquí' })).toBeDisabled();
-  await viaje(page);
+  await page.getByLabel('Sales de').fill('Ñuño');
+  await page.getByLabel('Vas a').fill('Providencia');
   soltar();
   await expect(veredicto(page).getByText('De Ñuñoa a Providencia')).toBeVisible();
 });

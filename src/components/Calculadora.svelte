@@ -117,6 +117,8 @@
       ({ estaciones, comunas } = decodificar((await respuesta.json()) as DatosSitio));
       const deEnlace = comunas.find((c) => slug(c.nombre) === pedida);
       if (deEnlace) textoComuna = deEnlace.nombre;
+      // Lo escrito mientras llegaban los precios puede estar incompleto.
+      else if (document.activeElement?.id !== 'comuna') textoComuna = buscarComuna(comunas, textoComuna, true)?.nombre ?? textoComuna;
       const inicial = buscarComuna(comunas, textoComuna) ?? buscarComuna(comunas, COMUNA_EJEMPLO) ?? comunas[0];
       if (inicial) {
         const esEjemplo = !textoComuna;

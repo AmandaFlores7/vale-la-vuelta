@@ -133,8 +133,8 @@
       ({ estaciones, comunas } = decodificar((await respuesta.json()) as DatosSitio));
       carga = 'lista';
       // Lo que se escribió mientras llegaban los precios.
-      elegirComuna('origen', false);
-      elegirComuna('destino', false);
+      // A un nombre incompleto se le busca la comuna, salvo que todavía se esté escribiendo en ese campo.
+      for (const cual of ['origen', 'destino'] as const) elegirComuna(cual, document.activeElement?.id !== cual);
     } catch {
       carga = 'error';
     }
