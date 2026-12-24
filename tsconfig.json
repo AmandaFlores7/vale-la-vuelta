@@ -6,5 +6,5 @@
     "exactOptionalPropertyTypes": true
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "vale-la-pena-desviarse"]
+  "exclude": ["dist", "dist-e2e", "vale-la-pena-desviarse"]
 }

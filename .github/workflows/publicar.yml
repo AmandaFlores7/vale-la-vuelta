@@ -1,0 +1,85 @@
+name: Actualizar precios y publicar
+
+on:
+  schedule:
+    - cron: '17 * * * *' # cada hora, en el minuto 17
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Traer los datos
+        uses: actions/checkout@v7
+        with:
+          ref: datos
+          path: .datos
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Probar limpieza y cálculo
+        run: |
+          python -m unittest discover -s datos/tests -t .
+          npm ci
+          npm test
+          npm run check
+
+      # Si falla en la corrida programada o manual, no se publica nada.
+      # En un push de código se publica igual, con los últimos datos buenos.
+      - name: Descargar precios
+        continue-on-error: ${{ github.event_name == 'push' }}
+        env:
+          CNE_EMAIL: ${{ secrets.CNE_EMAIL }}
+          CNE_PASSWORD: ${{ secrets.CNE_PASSWORD }}
+        run: python -m datos.actualizar
+
+      - name: Guardar los datos en la rama datos
+        working-directory: .datos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet -- estaciones.json historial; then
+            git commit -m "Precios $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git push
+          fi
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Construir el sitio
+        env:
+          SITIO: ${{ steps.pages.outputs.origin }}
+          BASE: ${{ steps.pages.outputs.base_path }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - id: publicar
+        uses: actions/deploy-pages@v5

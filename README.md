@@ -13,10 +13,24 @@ npm ci
 npm test                                        # cálculo, distancia y formato
 npm run check                                   # tipos
 npm run build
+npm run e2e                                     # navegador, a 360 px y escritorio (usa Edge)
 python -m unittest discover -s datos/tests -t . # limpieza e historial
 ```
 
 Ningún test llama a la API real.
+
+El sitio se construye con `.datos/` (o la carpeta que diga `DATOS_DIR`).
+
+## Publicación
+
+`.github/workflows/publicar.yml` corre cada hora y en cada push a `main`. En GitHub hay que:
+
+1. En Settings → Pages, elegir **Source: GitHub Actions**.
+2. En Settings → Secrets and variables → Actions, crear `CNE_EMAIL` y `CNE_PASSWORD`.
+3. Tener las ramas `main` y `datos` subidas.
+
+La dirección y el subdirectorio se toman solos de la configuración de Pages, también con dominio propio.
+El proveedor del mapa se cambia con `PUBLIC_MAPA_CLARO` y `PUBLIC_MAPA_OSCURO`.
 
 ## Datos
 

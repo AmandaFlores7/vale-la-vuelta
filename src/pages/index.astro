@@ -1,15 +1,43 @@
 ---
-// Marcador de posición: el inicio se construye en la fase 2.
+import Calculadora from '../components/Calculadora.svelte';
+import Base from '../layouts/Base.astro';
+import { NOMBRE, PREGUNTA, RADIO_KM, ruta } from '../config';
+import { FACTOR_CALLE } from '../lib/distancia';
+import { datosSitio } from '../lib/servidor/leer';
+
+const { actualizado, e, comunas } = datosSitio();
+const cuantas = new Intl.NumberFormat('es-CL', { useGrouping: 'always' });
 ---
 
-<!doctype html>
-<html lang="es-CL">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vale la Vuelta</title>
-  </head>
-  <body>
-    <h1>Vale la Vuelta</h1>
-  </body>
-</html>
+<Base
+  titulo={`${NOMBRE}: ${PREGUNTA}`}
+  descripcion="Calcula si conviene desviarte a cargar bencina más barata en Chile, descontando lo que gastas en el viaje. Precios de la CNE."
+  actualizado={actualizado}
+>
+  <link slot="head" rel="preload" href={ruta('datos/estaciones.json')} as="fetch" crossorigin="anonymous" />
+  <div class="ancho intro">
+    <h1>¿Vale la pena desviarse por bencina más barata?</h1>
+    <p>
+      Lo que ahorras por litro se puede ir en el viaje. {`Sacamos la cuenta con ${cuantas.format(e.length)} bencineras de ${cuantas.format(comunas.length)} comunas.`}
+    </p>
+  </div>
+  <Calculadora client:load />
+  <noscript><p class="ancho">La calculadora necesita JavaScript.</p></noscript>
+  <section class="ancho como">
+    <h2>Cómo sacamos la cuenta</h2>
+    <p>
+      Comparamos cargar en la bencinera más cercana con cargar en otra: litros por precio, más la bencina que gastas en ir
+      y volver. El precio es el informado por cada bencinera. La distancia es una <strong>estimación</strong>: línea recta
+      multiplicada por {String(FACTOR_CALLE).replace('.', ',')}. Buscamos hasta {RADIO_KM} km en línea recta y, si hay
+      autoservicio más barato, usamos ese precio.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .intro { padding-block: 16px 12px; }
+  h1 { font-size: clamp(1.5rem, 5.5vw, 2.6rem); margin-bottom: 6px; }
+  .intro p { color: var(--mut); }
+  .como { padding-block: 32px 0; display: grid; gap: 8px; }
+  .como p { color: var(--mut); }
+</style>

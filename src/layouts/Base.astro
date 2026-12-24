@@ -1,0 +1,119 @@
+---
+import '@fontsource/overpass/latin-400.css';
+import '@fontsource/overpass/latin-600.css';
+import '@fontsource/overpass/latin-800.css';
+import '../styles/global.css';
+import { HORAS_AVISO, NOMBRE, ruta } from '../config';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  actualizado: string;
+}
+
+const { titulo, descripcion, actualizado } = Astro.props;
+const canonica = new URL(Astro.url.pathname, Astro.site);
+const fecha = new Intl.DateTimeFormat('es-CL', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'America/Santiago',
+}).format(new Date(actualizado));
+---
+
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={canonica} />
+    <link rel="icon" href={ruta('favicon.svg')} type="image/svg+xml" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={canonica} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CL" />
+    <meta property="og:site_name" content={NOMBRE} />
+    <script is:inline>
+      try {
+        const t = localStorage.getItem('tema');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
+    <header>
+      <div class="ancho barra">
+        <a class="marca" href={ruta()}>
+          <img src={ruta('favicon.svg')} alt="" width="32" height="32" />
+          {NOMBRE}
+        </a>
+        <button id="tema" type="button" hidden>Modo oscuro</button>
+      </div>
+      <div class="ancho edad" id="edad" data-actualizado={actualizado} data-horas={HORAS_AVISO}>
+        <span id="edad-texto">Precios descargados el {fecha}.</span>
+      </div>
+    </header>
+    <main id="contenido">
+      <slot />
+    </main>
+    <footer class="ancho">
+      <p>
+        Precios informados por las bencineras a la <a href="https://api.cne.cl">Comisión Nacional de Energía</a>.
+        Confirma el precio antes de ir. <strong>Este sitio no pertenece a la CNE ni a ENAP.</strong>
+      </p>
+      <p>Sin cuentas, sin publicidad y sin cookies de seguimiento.</p>
+    </footer>
+
+    <script>
+      // Antigüedad de los datos: se calcula en el navegador porque el sitio es estático.
+      const caja = document.getElementById('edad')!;
+      const texto = document.getElementById('edad-texto')!;
+      const mostrar = () => {
+        const horas = (Date.now() - Date.parse(caja.dataset.actualizado!)) / 36e5;
+        const vieja = horas > Number(caja.dataset.horas);
+        caja.classList.toggle('vieja', vieja);
+        const hace =
+          horas < 1 ? 'hace menos de una hora' : horas < 48 ? `hace ${Math.floor(horas)} h` : `hace ${Math.floor(horas / 24)} días`;
+        texto.textContent = vieja
+          ? `Ojo: estos precios se descargaron ${hace}. Pueden haber cambiado.`
+          : `Precios descargados ${hace}.`;
+      };
+      mostrar();
+      setInterval(mostrar, 60_000);
+
+      const boton = document.getElementById('tema') as HTMLButtonElement;
+      const sistema = matchMedia('(prefers-color-scheme: dark)');
+      const oscuro = () => {
+        const t = document.documentElement.dataset.theme;
+        return t ? t === 'dark' : sistema.matches;
+      };
+      const rotular = () => (boton.textContent = oscuro() ? 'Modo claro' : 'Modo oscuro');
+      boton.hidden = false;
+      rotular();
+      sistema.addEventListener('change', rotular);
+      boton.addEventListener('click', () => {
+        const nuevo = oscuro() ? 'light' : 'dark';
+        document.documentElement.dataset.theme = nuevo;
+        try {
+          localStorage.setItem('tema', nuevo);
+        } catch {}
+        rotular();
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  header { background: var(--pet); color: #fff; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 8px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
+  .marca img { border: 1.5px solid #ffffff55; border-radius: 7px; }
+  #tema { background: transparent; color: #fff; border-color: #ffffff80; min-height: 44px; font-size: 0.9rem; }
+  .edad { font-size: 0.9rem; padding-block: 2px 10px; color: #d5e8e8; }
+  .edad.vieja { max-width: none; background: var(--sig); color: var(--sobre-sig); font-weight: 600; padding-block: 8px; }
+  footer { padding-block: 28px 100px; font-size: 0.9rem; color: var(--mut); display: grid; gap: 8px; }
+</style>

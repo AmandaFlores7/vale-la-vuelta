@@ -9,3 +9,6 @@ __pycache__/
 vale-la-pena-desviarse/
 informes/
 .claude/
+dist-e2e/
+test-results/
+playwright-report/
