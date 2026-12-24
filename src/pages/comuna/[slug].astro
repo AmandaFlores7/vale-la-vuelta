@@ -1,0 +1,139 @@
+---
+import Dispersion, { type FilaGrafico } from '../../components/Dispersion.astro';
+import Historia from '../../components/Historia.astro';
+import Migas from '../../components/Migas.astro';
+import Base from '../../layouts/Base.astro';
+import { MIN_PARA_CONCLUIR, NOMBRE, ruta } from '../../config';
+import { COMBUSTIBLES } from '../../lib/datos';
+import { peso } from '../../lib/formato';
+import { ETIQUETA, porPrecio, serie, textosComuna, type Combustible } from '../../lib/resumen';
+import { sitio, type Comuna } from '../../lib/servidor/sitio';
+
+export function getStaticPaths() {
+  return sitio().comunas.map((comuna) => ({ params: { slug: comuna.slug }, props: { comuna } }));
+}
+
+interface Props {
+  comuna: Comuna;
+}
+
+const { comuna } = Astro.props;
+const { actualizado } = sitio();
+const { nombre, region, resumen, filas, vecinas } = comuna;
+const presentes = COMBUSTIBLES.filter((c) => resumen[c]);
+const principal: Combustible | undefined = presentes[0];
+const parrafos = textosComuna({ nombre, region: region.nombre, total: filas.length, resumen, resumenRegion: region.resumen, vecinas });
+
+const grafico: FilaGrafico[] = principal
+  ? [comuna, ...vecinas]
+      .filter((c) => c.resumen[principal]?.concluye)
+      .map((c) => ({
+        nombre: c.nombre,
+        ...(c === comuna ? { actual: true } : { camino: `comuna/${c.slug}/` }),
+        ...c.resumen[principal]!,
+      }))
+      .sort((a, b) => a.mediana - b.mediana)
+  : [];
+const pocas = principal ? vecinas.filter((v) => !v.resumen[principal]?.concluye) : vecinas;
+
+const historias = presentes.map((c) => ({ c, puntos: serie(comuna.historial, c) })).filter((h) => h.puntos.length);
+const dias = Math.max(0, ...historias.map((h) => h.puntos.length));
+const fecha = (iso: string) => iso.slice(0, 10).split('-').reverse().join('-');
+const titulo = `Bencina en ${nombre}: precios hoy | ${NOMBRE}`;
+const descripcion = `Precios de bencina 93, 95, 97 y diésel informados en ${nombre}, región ${region.nombre}, con comparación entre comunas vecinas.`;
+---
+
+<Base
+  titulo={titulo}
+  descripcion={descripcion}
+  actualizado={actualizado}
+  imagen={`og/${comuna.slug}.png`}
+  imagenTexto={`Bencina en ${nombre}`}
+  migas={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre, camino: `region/${region.slug}/` }, { nombre, camino: `comuna/${comuna.slug}/` }]}
+>
+  <div class="ancho pagina">
+    <Migas pasos={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre, camino: `region/${region.slug}/` }, { nombre }]} />
+    <h1>Bencina en {nombre}</h1>
+    {parrafos.map((p) => <p>{p}</p>)}
+    <p><a class="boton" href={`${ruta()}?comuna=${comuna.slug}`}>Calcular si me conviene desviarme</a></p>
+
+    <section aria-labelledby="t-precios">
+      <h2 id="t-precios">{presentes.every((c) => resumen[c]!.concluye) ? 'Precio típico' : 'Precios informados'}</h2>
+      <table>
+        <thead><tr><th scope="col">Combustible</th><th scope="col">Típico</th><th scope="col">Desde y hasta</th><th scope="col">Bencineras</th></tr></thead>
+        <tbody>
+          {presentes.map((c) => {
+            const r = resumen[c]!;
+            return (
+              <tr>
+                <th scope="row">{ETIQUETA[c]}</th>
+                <td>{r.concluye ? <strong>{peso(r.mediana)}</strong> : <span class="nota">muy pocas</span>}</td>
+                <td>{r.min === r.max ? peso(r.min) : `${peso(r.min)} a ${peso(r.max)}`}</td>
+                <td>{r.n}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="t-baratas">
+      <h2 id="t-baratas">{principal && resumen[principal]!.concluye ? 'Las más baratas' : 'Cada precio'}</h2>
+      <div class="columnas">
+        {presentes.map((c) => {
+          const orden = porPrecio(filas, c);
+          const lista = resumen[c]!.concluye ? orden.slice(0, 5) : orden;
+          return (
+            <div>
+              <h3>{ETIQUETA[c]}</h3>
+              <ol class="precios">
+                {lista.map((f) => (
+                  <li>
+                    <strong>{peso(f.p[c]![0])}</strong>
+                    <span>{f.marca}<small>{f.dir}. Informado el {fecha(f.p[c]![1])}{f.p[c]![2] ? ', autoservicio' : ''}</small></span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+
+    {vecinas.length > 0 && principal && (
+      <section aria-labelledby="t-vecinas">
+        <h2 id="t-vecinas">Comunas vecinas: {principal === 'DI' ? 'diésel' : `bencina ${principal}`}</h2>
+        {grafico.length > 1 ? (
+          <Dispersion filas={grafico} titulo={`Precio típico en ${nombre} y sus vecinas`} />
+        ) : (
+          <p>No hay suficientes comunas con {MIN_PARA_CONCLUIR} o más bencineras para comparar.</p>
+        )}
+        {pocas.length > 0 && (
+          <p class="nota">
+            Vecinas sin comparar por tener menos de {MIN_PARA_CONCLUIR} bencineras:{' '}
+            {pocas.map((v, i) => <Fragment>{i > 0 && ', '}<a href={ruta(`comuna/${v.slug}/`)}>{v.nombre}</a></Fragment>)}.
+          </p>
+        )}
+      </section>
+    )}
+
+    <section aria-labelledby="t-historial">
+      <h2 id="t-historial">Historial del precio típico</h2>
+      {historias.length === 0 ? (
+        <p>No mostramos historial: solo cuentan los días con {MIN_PARA_CONCLUIR} o más bencineras.</p>
+      ) : (
+        <Fragment>
+          {dias < 14 && <p>Hay {dias} {dias === 1 ? 'día' : 'días'} registrados: todavía es muy poco para hablar de tendencia.</p>}
+          <div class="columnas">
+            {historias.map((h) => <Historia titulo={ETIQUETA[h.c]} puntos={h.puntos} />)}
+          </div>
+        </Fragment>
+      )}
+    </section>
+
+    <p class="nota">
+      Comunas vecinas según los límites de la <a href="https://www.bcn.cl/siit/mapas_vectoriales/index_html">Biblioteca del Congreso Nacional de Chile</a> (referenciales).
+      El historial es la mediana de cada día en que hubo descarga.
+    </p>
+  </div>
+</Base>

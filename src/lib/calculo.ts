@@ -118,3 +118,11 @@ export function comparar<T extends Candidata>(candidatas: readonly T[], opciones
   const mejor = todas[0]!;
   return { cercana, mejor, todas, veredicto: veredicto(mejor.ahorro) };
 }
+
+/**
+ * Hasta cuántos km (solo ida) se puede ir a una bencinera más barata sin perder plata,
+ * comparado con cargar en una que está al lado. Sale de igualar los dos costos.
+ */
+export function kmQueCubre(o: { litros: number; rendimiento: number; precio: number; precioCercana: number }): number {
+  return Math.max(0, (o.litros * o.rendimiento * (o.precioCercana - o.precio)) / (2 * o.precio));
+}

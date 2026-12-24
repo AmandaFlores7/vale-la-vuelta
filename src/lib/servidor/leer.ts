@@ -14,10 +14,14 @@ interface Fila {
   p: Partial<Record<(typeof COMBUSTIBLES)[number], [number, string, number]>>;
 }
 
-function leer(archivo: string): unknown {
-  const carpeta = process.env.DATOS_DIR || '.datos';
+export function carpetaDatos(): string {
+  return join(process.cwd(), process.env.DATOS_DIR || '.datos');
+}
+
+export function leer(archivo: string): unknown {
+  const carpeta = carpetaDatos();
   try {
-    return JSON.parse(readFileSync(join(process.cwd(), carpeta, archivo), 'utf8'));
+    return JSON.parse(readFileSync(join(carpeta, archivo), 'utf8'));
   } catch (causa) {
     throw new Error(`No se pudo leer ${carpeta}/${archivo}. Ver "Datos" en el README.`, { cause: causa });
   }

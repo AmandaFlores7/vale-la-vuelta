@@ -1,0 +1,55 @@
+---
+// Un punto por día con dato. Los días que faltan cortan la línea: no se rellenan.
+import { peso } from '../lib/formato';
+
+interface Props {
+  puntos: { fecha: string; valor: number }[];
+  titulo: string;
+}
+
+const { puntos, titulo } = Astro.props;
+const dia = (f: string) => Date.parse(`${f}T12:00:00Z`) / 864e5;
+const corta = (f: string) => f.slice(5).split('-').reverse().join('-');
+const min = Math.min(...puntos.map((p) => p.valor));
+const max = Math.max(...puntos.map((p) => p.valor));
+const desde = dia(puntos[0]!.fecha);
+const largo = dia(puntos.at(-1)!.fecha) - desde || 1;
+// El eje abarca al menos $20 para que una variación mínima no parezca un salto.
+const margen = Math.max(20 - (max - min), 4) / 2;
+const x = (f: string) => ((dia(f) - desde) / largo) * 290 + 5;
+const y = (v: number) => 75 - ((v - (min - margen)) / (max - min + 2 * margen)) * 70;
+const tramos = puntos.reduce<(typeof puntos)[]>((t, p) => {
+  const ultimo = t.at(-1);
+  if (ultimo && dia(p.fecha) - dia(ultimo.at(-1)!.fecha) === 1) ultimo.push(p);
+  else t.push([p]);
+  return t;
+}, []);
+---
+
+<figure>
+  <figcaption>
+    <strong>{titulo}</strong>
+    <span>{min === max ? `${peso(min)} todos los días` : `entre ${peso(min)} y ${peso(max)}`}</span>
+  </figcaption>
+  <svg viewBox="0 0 300 80" width="100%" role="img" aria-label={`${titulo}: ${puntos.length} días, del ${corta(puntos[0]!.fecha)} al ${corta(puntos.at(-1)!.fecha)}`}>
+    {tramos.map((t) => <polyline points={t.map((p) => `${x(p.fecha)},${y(p.valor)}`).join(' ')} />)}
+    {puntos.map((p) => <circle cx={x(p.fecha)} cy={y(p.valor)} r="3.5" />)}
+  </svg>
+  <div class="fechas"><span>{corta(puntos[0]!.fecha)}</span><span>{corta(puntos.at(-1)!.fecha)}</span></div>
+  <details>
+    <summary>Ver los valores</summary>
+    <table>
+      <thead><tr><th scope="col">Día</th><th scope="col">Precio típico</th></tr></thead>
+      <tbody>{puntos.map((p) => <tr><th scope="row">{corta(p.fecha)}</th><td>{peso(p.valor)}</td></tr>)}</tbody>
+    </table>
+  </details>
+</figure>
+
+<style>
+  figure { margin: 0; }
+  figcaption { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; }
+  svg { display: block; overflow: visible; margin-block: 6px; }
+  polyline { fill: none; stroke: var(--ink); stroke-width: 2; }
+  circle { fill: var(--sig); stroke: var(--ink); stroke-width: 1.5; }
+  .fechas { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--mut); }
+</style>

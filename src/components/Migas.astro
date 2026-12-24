@@ -1,0 +1,22 @@
+---
+import { ruta } from '../config';
+
+interface Props {
+  pasos: { nombre: string; camino?: string }[];
+}
+const todos = [{ nombre: 'Inicio', camino: '' }, ...Astro.props.pasos];
+---
+
+<nav aria-label="Ruta de navegación">
+  <ol>
+    {todos.map((p) => (
+      <li>{p.camino === undefined ? <span aria-current="page">{p.nombre}</span> : <a href={ruta(p.camino)}>{p.nombre}</a>}</li>
+    ))}
+  </ol>
+</nav>
+
+<style>
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; font-size: 0.9rem; }
+  li { display: flex; align-items: center; min-height: 32px; }
+  li + li::before { content: '/'; padding-inline: 8px; color: var(--mut); }
+</style>

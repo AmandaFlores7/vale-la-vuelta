@@ -65,6 +65,17 @@ Del 16 al 24 de diciembre de 2026 se reconstruyó con respuestas de la API de la
 [precios-combustible](https://github.com/estebanmarchant16-gif/precios-combustible) (MIT), usando
 `python -m datos.importar_historial CARPETA`.
 
+## Comunas vecinas
+
+`src/data/vecinas.json` se genera con `python -m datos.vecinas comunas_final.zip` a partir de la
+[División comunal de la Biblioteca del Congreso Nacional](https://www.bcn.cl/siit/mapas_vectoriales/index_html)
+(uso libre citando la fuente; material referencial). El archivo original no se guarda aquí.
+
+## Buscadores
+
+El sitio publica `sitemap.xml`. Hay que enviarlo desde Search Console; bajo un subdirectorio de github.io
+un `robots.txt` propio no tiene efecto.
+
 ## Condiciones
 
 Los términos comerciales de la API de la CNE no están claros: consultar a soporteapi@cne.cl antes de

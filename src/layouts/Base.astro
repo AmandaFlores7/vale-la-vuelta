@@ -3,16 +3,35 @@ import '@fontsource/overpass/latin-400.css';
 import '@fontsource/overpass/latin-600.css';
 import '@fontsource/overpass/latin-800.css';
 import '../styles/global.css';
+import fuente400 from '@fontsource/overpass/files/overpass-latin-400-normal.woff2?url';
+import fuente600 from '@fontsource/overpass/files/overpass-latin-600-normal.woff2?url';
+import fuente800 from '@fontsource/overpass/files/overpass-latin-800-normal.woff2?url';
 import { HORAS_AVISO, NOMBRE, ruta } from '../config';
+import { esquema, jsonLd } from '../lib/estructurados';
 
 interface Props {
   titulo: string;
   descripcion: string;
   actualizado: string;
+  /** Ruta de la imagen para compartir, dentro del sitio. */
+  imagen?: string;
+  imagenTexto?: string;
+  migas?: { nombre: string; camino: string }[];
 }
 
-const { titulo, descripcion, actualizado } = Astro.props;
+const { titulo, descripcion, actualizado, imagen = 'compartir.png', imagenTexto = NOMBRE, migas = [] } = Astro.props;
 const canonica = new URL(Astro.url.pathname, Astro.site);
+const absoluta = (camino = '') => new URL(ruta(camino), Astro.site).href;
+const estructurados = jsonLd(
+  esquema({
+    url: canonica.href,
+    titulo,
+    descripcion,
+    actualizado,
+    sitio: { nombre: NOMBRE, url: absoluta() },
+    migas: migas.map((m) => ({ nombre: m.nombre, url: absoluta(m.camino) })),
+  }),
+);
 const fecha = new Intl.DateTimeFormat('es-CL', {
   dateStyle: 'long',
   timeStyle: 'short',
@@ -26,6 +45,8 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{titulo}</title>
+    {/* Precargar la tipografía evita que el texto salte al cambiar de fuente. */}
+    {[fuente400, fuente600, fuente800].map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin="anonymous" />)}
     <meta name="description" content={descripcion} />
     <link rel="canonical" href={canonica} />
     <link rel="icon" href={ruta('favicon.svg')} type="image/svg+xml" />
@@ -35,6 +56,13 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CL" />
     <meta property="og:site_name" content={NOMBRE} />
+    <meta property="og:image" content={absoluta(imagen)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imagenTexto} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="sitemap" href={ruta('sitemap.xml')} />
+    <script is:inline type="application/ld+json" set:html={estructurados} />
     <script is:inline>
       try {
         const t = localStorage.getItem('tema');
@@ -51,7 +79,8 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
           <img src={ruta('favicon.svg')} alt="" width="32" height="32" />
           {NOMBRE}
         </a>
-        <button id="tema" type="button" hidden>Modo oscuro</button>
+        <nav aria-label="Principal"><a href={ruta('comunas/')}>Comunas</a></nav>
+        <button id="tema" type="button" hidden>Oscuro</button>
       </div>
       <div class="ancho edad" id="edad" data-actualizado={actualizado} data-horas={HORAS_AVISO}>
         <span id="edad-texto">Precios descargados el {fecha}.</span>
@@ -91,7 +120,10 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
         const t = document.documentElement.dataset.theme;
         return t ? t === 'dark' : sistema.matches;
       };
-      const rotular = () => (boton.textContent = oscuro() ? 'Modo claro' : 'Modo oscuro');
+      const rotular = () => {
+        boton.textContent = oscuro() ? 'Claro' : 'Oscuro';
+        boton.setAttribute('aria-label', `Modo ${boton.textContent.toLowerCase()}`);
+      };
       boton.hidden = false;
       rotular();
       sistema.addEventListener('change', rotular);
@@ -111,6 +143,9 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
   header { background: var(--pet); color: #fff; }
   .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 8px; }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
+  nav { margin-left: auto; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+  .marca, #tema, nav a { white-space: nowrap; }
   .marca img { border: 1.5px solid #ffffff55; border-radius: 7px; }
   #tema { background: transparent; color: #fff; border-color: #ffffff80; min-height: 44px; font-size: 0.9rem; }
   .edad { font-size: 0.9rem; padding-block: 2px 10px; color: #d5e8e8; }

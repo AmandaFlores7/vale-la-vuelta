@@ -1,0 +1,29 @@
+---
+import Migas from '../../components/Migas.astro';
+import Base from '../../layouts/Base.astro';
+import { NOMBRE, ruta } from '../../config';
+import { sitio } from '../../lib/servidor/sitio';
+
+const { actualizado, regiones, comunas } = sitio();
+---
+
+<Base
+  titulo={`Precios de bencina por comuna y región | ${NOMBRE}`}
+  descripcion="Busca los precios de bencina y diésel de tu comuna o región de Chile."
+  actualizado={actualizado}
+  migas={[{ nombre: 'Comunas', camino: 'comunas/' }]}
+>
+  <div class="ancho pagina">
+    <Migas pasos={[{ nombre: 'Comunas' }]} />
+    <h1>Comunas y regiones</h1>
+    <p>{comunas.length} comunas con precios vigentes, de norte a sur.</p>
+    {regiones.map((r) => (
+      <section aria-labelledby={`r-${r.slug}`}>
+        <h2 id={`r-${r.slug}`}><a href={ruta(`region/${r.slug}/`)}>{r.nombre}</a></h2>
+        <ul class="enlaces">
+          {r.comunas.map((c) => <li><a href={ruta(`comuna/${c.slug}/`)}>{c.nombre}</a></li>)}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>

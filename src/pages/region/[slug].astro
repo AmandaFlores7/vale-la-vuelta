@@ -1,0 +1,79 @@
+---
+import Dispersion from '../../components/Dispersion.astro';
+import Migas from '../../components/Migas.astro';
+import Base from '../../layouts/Base.astro';
+import { MIN_PARA_CONCLUIR, NOMBRE, ruta } from '../../config';
+import { COMBUSTIBLES } from '../../lib/datos';
+import { peso } from '../../lib/formato';
+import { ETIQUETA } from '../../lib/resumen';
+import { sitio, type Region } from '../../lib/servidor/sitio';
+
+export function getStaticPaths() {
+  return sitio().regiones.map((region) => ({ params: { slug: region.slug }, props: { region } }));
+}
+
+interface Props {
+  region: Region;
+}
+
+const { region } = Astro.props;
+const { actualizado } = sitio();
+const presentes = COMBUSTIBLES.filter((c) => region.resumen[c]);
+const rankings = presentes.map((c) => ({
+  c,
+  filas: region.comunas
+    .filter((x) => x.resumen[c]?.concluye)
+    .map((x) => ({ nombre: x.nombre, camino: `comuna/${x.slug}/`, ...x.resumen[c]! }))
+    .sort((a, b) => a.mediana - b.mediana || a.nombre.localeCompare(b.nombre, 'es')),
+}));
+const pocas = region.comunas.filter((x) => !presentes.some((c) => x.resumen[c]?.concluye));
+const camino = `region/${region.slug}/`;
+---
+
+<Base
+  titulo={`Bencina en la región ${region.nombre}: ranking de comunas | ${NOMBRE}`}
+  descripcion={`Precio típico de bencina y diésel en las comunas de la región ${region.nombre} y cuánto varía dentro de cada una.`}
+  actualizado={actualizado}
+  migas={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre, camino }]}
+>
+  <div class="ancho pagina">
+    <Migas pasos={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre }]} />
+    <h1>Bencina en la región {region.nombre}</h1>
+    <table>
+      <thead><tr><th scope="col">Combustible</th><th scope="col">Típico</th><th scope="col">8 de cada 10</th><th scope="col">Bencineras</th></tr></thead>
+      <tbody>
+        {presentes.map((c) => {
+          const r = region.resumen[c]!;
+          return (
+            <tr>
+              <th scope="row">{ETIQUETA[c]}</th>
+              <td>{r.concluye ? <strong>{peso(r.mediana)}</strong> : <span class="nota">muy pocas</span>}</td>
+              <td>{peso(r.p10)} a {peso(r.p90)}</td>
+              <td>{r.n}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+
+    <section aria-labelledby="t-ranking">
+      <h2 id="t-ranking">Comunas, de la más barata a la más cara</h2>
+      <p>Solo entran las comunas con {MIN_PARA_CONCLUIR} o más bencineras. Comparar precios típicos no dice por qué son distintos.</p>
+      {rankings.map(({ c, filas }, i) => (
+        <details open={i === 0}>
+          <summary>{ETIQUETA[c]}: {filas.length} {filas.length === 1 ? 'comuna' : 'comunas'}</summary>
+          {filas.length ? <Dispersion filas={filas} titulo={`Ranking de comunas, ${ETIQUETA[c]}`} /> : <p>Ninguna comuna tiene suficientes bencineras.</p>}
+        </details>
+      ))}
+    </section>
+
+    {pocas.length > 0 && (
+      <section aria-labelledby="t-pocas">
+        <h2 id="t-pocas">Comunas con muy pocas bencineras para comparar</h2>
+        <ul class="enlaces">
+          {pocas.map((x) => <li><a href={ruta(`comuna/${x.slug}/`)}>{x.nombre}</a></li>)}
+        </ul>
+      </section>
+    )}
+  </div>
+</Base>

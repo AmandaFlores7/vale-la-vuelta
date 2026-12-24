@@ -69,3 +69,21 @@ button { cursor: pointer; font-weight: 600; }
 .marca-mapa.yo { border-radius: 999px; background: #10282d; color: #ffd21f; border-color: #ffd21f; }
 .maplibregl-popup-content { color: #0c2b31; font: 0.95rem/1.4 Overpass, sans-serif; }
 .maplibregl-popup-content strong { display: block; }
+
+/* Páginas de comunas y regiones. */
+.pagina { padding-block: 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pagina h1 { font-size: clamp(1.7rem, 6vw, 2.6rem); }
+.pagina h3 { margin: 0; font-size: 1.05rem; }
+.pagina section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+.pagina table { border-collapse: collapse; width: 100%; max-width: 640px; }
+.pagina th, .pagina td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--suave); font-size: 0.92rem; }
+.pagina thead th { color: var(--mut); font-size: 0.8rem; }
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; align-items: start; }
+.precios { list-style: none; margin: 4px 0 0; padding: 0; }
+.precios li { display: grid; grid-template-columns: 4.4rem 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--suave); }
+.precios small { display: block; color: var(--mut); font-size: 0.82rem; line-height: 1.3; }
+.enlaces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.enlaces a { display: inline-flex; align-items: center; min-height: 32px; }
+.nota { color: var(--mut); font-size: 0.88rem; }
+.pagina details > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 800; text-decoration: underline; }
+.boton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 6px; background: var(--sig); color: var(--sobre-sig); font-weight: 800; text-decoration: none; }

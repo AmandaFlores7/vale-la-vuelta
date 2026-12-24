@@ -14,6 +14,7 @@
     type Estacion,
   } from '../lib/datos';
   import { kilometros, peso } from '../lib/formato';
+  import { slug } from '../lib/resumen';
   import type { ControlMapa } from '../lib/mapa';
 
   interface Lugar {
@@ -135,6 +136,8 @@
       const respuesta = await fetch(ruta('datos/estaciones.json'));
       if (!respuesta.ok) throw new Error(String(respuesta.status));
       ({ estaciones, comunas } = decodificar((await respuesta.json()) as DatosSitio));
+      const deEnlace = comunas.find((c) => slug(c.nombre) === pedida);
+      if (deEnlace) textoComuna = deEnlace.nombre;
       const inicial = buscarComuna(comunas, textoComuna) ?? buscarComuna(comunas, COMUNA_EJEMPLO) ?? comunas[0];
       if (inicial) {
         const esEjemplo = !textoComuna;
@@ -145,6 +148,8 @@
       carga = 'error';
     }
   }
+
+  let pedida = '';
 
   function restaurar() {
     try {
@@ -160,6 +165,8 @@
     } catch {
       /* preferencias ilegibles: se usan los valores por defecto */
     }
+    // Desde la página de una comuna se llega con ?comuna=…
+    pedida = new URLSearchParams(location.search).get('comuna') ?? '';
   }
 
   let restaurado = false;
@@ -417,7 +424,8 @@
     color: var(--sobre-sig);
     border-radius: 10px;
     padding: 16px 18px;
-    min-height: 15rem;
+    /* Reserva el alto del veredicto para que los controles no salten al cargar. */
+    min-height: 21.5rem;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -515,6 +523,7 @@
   }
 
   @media (min-width: 900px) {
+    .veredicto { min-height: 19rem; }
     .calc {
       grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
       grid-template-areas: 'veredicto mapa' 'controles mapa' 'lista mapa';

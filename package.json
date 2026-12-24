@@ -17,8 +17,10 @@
   "dependencies": {
     "@astrojs/svelte": "9.1.7",
     "@fontsource/overpass": "5.3.1",
+    "@resvg/resvg-js": "2.6.2",
     "astro": "7.5.3",
     "maplibre-gl": "6.23.1",
+    "satori": "0.67.1",
     "svelte": "5.63.0"
   },
   "devDependencies": {
