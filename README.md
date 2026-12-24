@@ -1,0 +1,57 @@
+# Vale la Vuelta
+
+¿Vale la pena desviarse a cargar bencina más barata? Precios de la CNE, descontando el costo del viaje.
+
+Este sitio no pertenece a la CNE ni a ENAP.
+
+## Desarrollo
+
+Requiere Node 24 y Python 3 (solo biblioteca estándar). En Windows usa `py` en vez de `python`.
+
+```sh
+npm ci
+npm test                                        # cálculo, distancia y formato
+npm run check                                   # tipos
+npm run build
+python -m unittest discover -s datos/tests -t . # limpieza e historial
+```
+
+Ningún test llama a la API real.
+
+## Datos
+
+`python -m datos.actualizar` descarga, limpia y escribe en `.datos/` (variables `CNE_EMAIL` y `CNE_PASSWORD`).
+La carpeta `.datos/` es la rama `datos` del repositorio:
+
+```sh
+git worktree add .datos datos
+```
+
+| Archivo | Contenido |
+|---|---|
+| `estaciones.json` | Estaciones con precios vigentes: `"p": {"93": [precio, informado, autoservicio]}` |
+| `meta.json` | Hora de la última descarga y conteo de datos descartados |
+| `historial/estaciones.json` | Por estación y código: `[informado, precio, visto]`, solo cuando el precio cambia |
+| `historial/diario-AAAA.jsonl` | Mediana y cantidad por día: país, región y comuna |
+
+`informado` es la fecha y hora (de Chile) que declara la bencinera; `visto` es cuando lo descargamos (UTC).
+El historial conserva los precios válidos aunque ya estén vencidos.
+
+### Limpieza
+
+- Se descartan precios fuera de $700 a $3.500, fechas ilegibles o futuras, ubicaciones fuera de Chile,
+  estaciones repetidas o marcadas en mantención.
+- Un precio deja de estar vigente a los 21 días (bencinas) o 42 (diésel) sin actualizarse.
+- Si hay autoservicio más barato, se usa ese.
+- Si la CNE falla o llegan menos de 1.000 estaciones, no se escribe nada.
+
+### Origen del historial inicial
+
+Del 16 al 24 de diciembre de 2026 se reconstruyó con respuestas de la API de la CNE guardadas en
+[precios-combustible](https://github.com/estebanmarchant16-gif/precios-combustible) (MIT), usando
+`python -m datos.importar_historial CARPETA`.
+
+## Condiciones
+
+Los términos comerciales de la API de la CNE no están claros: consultar a soporteapi@cne.cl antes de
+agregar cualquier forma de monetización.

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.env
+__pycache__/
+# Datos generados: viven en la rama `datos`
+.datos/
+# Prototipo original, solo como referencia local
+vale-la-pena-desviarse/
+informes/
+.claude/
