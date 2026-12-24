@@ -1,0 +1,32 @@
+---
+import Ruta from '../../components/Ruta.svelte';
+import Base from '../../layouts/Base.astro';
+import { NOMBRE, ruta } from '../../config';
+import { datosSitio } from '../../lib/servidor/leer';
+
+const { actualizado } = datosSitio();
+---
+
+<Base
+  titulo={`Dónde cargar bencina en tu viaje | ${NOMBRE}`}
+  descripcion="Marca origen y destino y revisa dónde conviene cargar en el camino, descontando lo que gastas en desviarte. Aproximación en línea recta, con precios de la CNE."
+  actualizado={actualizado}
+>
+  <link slot="head" rel="preload" href={ruta('datos/estaciones.json')} as="fetch" crossorigin="anonymous" />
+  <div class="ancho intro">
+    <h1>¿Dónde cargar en el camino?</h1>
+    <p class="ojo">
+      <strong>Es una aproximación.</strong> Buscamos en una franja alrededor de la línea recta entre los dos puntos, no
+      por la carretera. Puede dejar fuera bencineras de tu ruta o incluir algunas al otro lado de un cerro, un río o la
+      autopista. Revisa el mapa antes de salir.
+    </p>
+  </div>
+  <Ruta client:load />
+  <noscript><p class="ancho">Esta página necesita JavaScript.</p></noscript>
+</Base>
+
+<style>
+  .intro { padding-block: 16px 12px; }
+  h1 { font-size: clamp(1.5rem, 5.5vw, 2.6rem); margin-bottom: 8px; }
+  .ojo { border-left: 5px solid var(--sig); padding-left: 10px; color: var(--mut); }
+</style>

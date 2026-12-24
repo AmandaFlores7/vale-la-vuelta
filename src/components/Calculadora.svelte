@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import { COMUNA_EJEMPLO, MIN_PARA_CONCLUIR, RADIO_KM, ruta } from '../config';
   import { comparar, TEXTO_VEREDICTO, type Evaluada } from '../lib/calculo';
   import {
     buscarComuna,
+    marcasFrecuentes,
     cercanas,
     cortes,
     decodificar,
@@ -14,8 +15,12 @@
     type Estacion,
   } from '../lib/datos';
   import { kilometros, peso } from '../lib/formato';
+  import { opcionesDe, positivo, PREFERENCIAS, guardar, leerGuardado, leerPreferencias } from '../lib/preferencias';
   import { slug } from '../lib/resumen';
-  import type { ControlMapa } from '../lib/mapa';
+  import type { Vista } from '../lib/mapa';
+  import Ajustes from './Ajustes.svelte';
+  import Mapa from './Mapa.svelte';
+  import '../styles/calculadora.css';
 
   interface Lugar {
     tipo: 'ejemplo' | 'comuna' | 'gps' | 'mapa';
@@ -24,49 +29,23 @@
     nombre: string;
   }
 
-  const CLAVE = 'vale-la-vuelta';
-
   let estaciones = $state.raw<Estacion[]>([]);
   let comunas = $state.raw<Comuna[]>([]);
   let carga = $state<'cargando' | 'lista' | 'error'>('cargando');
   let lugar = $state.raw<Lugar | null>(null);
   let textoComuna = $state('');
-  let combustible = $state(0);
-  let litros = $state(40);
-  let rendimiento = $state(12);
-  let marcaDescuento = $state('');
-  let pesosDescuento = $state(0);
-  let contarTiempo = $state(false);
-  let valorHora = $state(5000);
+  let prefs = $state({ ...PREFERENCIAS });
   let avisoUbicacion = $state('');
   let buscandoUbicacion = $state(false);
   let verTodas = $state(false);
   let veredictoVisible = $state(true);
-  let estadoMapa = $state<'espera' | 'listo' | 'error'>('espera');
   let tarjeta = $state<HTMLElement>();
-  let cajaMapa = $state<HTMLElement>();
-  let mapa = $state.raw<ControlMapa | null>(null);
 
-  const positivo = (n: number, porDefecto: number) => (Number.isFinite(n) && n > 0 ? n : porDefecto);
+  const marcas = $derived(marcasFrecuentes(estaciones));
 
-  const marcas = $derived.by(() => {
-    const n = new Map<string, number>();
-    for (const e of estaciones) n.set(e.marca, (n.get(e.marca) ?? 0) + 1);
-    return [...n].filter(([m, c]) => c >= 50 && m !== 'Sin bandera').map(([m]) => m).sort();
-  });
+  const candidatas = $derived(lugar ? cercanas(estaciones, lugar, prefs.combustible, RADIO_KM) : []);
 
-  const candidatas = $derived(lugar ? cercanas(estaciones, lugar, combustible, RADIO_KM) : []);
-
-  const resultado = $derived(
-    comparar(candidatas, {
-      litros: positivo(litros, 40),
-      rendimiento: positivo(rendimiento, 12),
-      valorHora: contarTiempo ? positivo(valorHora, 0) : 0,
-      ...(marcaDescuento && positivo(pesosDescuento, 0)
-        ? { descuento: { marca: marcaDescuento, pesos: Math.min(pesosDescuento, 500) } }
-        : {}),
-    }),
-  );
+  const resultado = $derived(comparar(candidatas, opcionesDe(prefs)));
 
   const concluye = $derived(candidatas.length >= MIN_PARA_CONCLUIR);
   const masBarata = $derived(
@@ -152,19 +131,9 @@
   let pedida = '';
 
   function restaurar() {
-    try {
-      const g = JSON.parse(localStorage.getItem(CLAVE) ?? '{}');
-      if ([0, 1, 2, 3].includes(g.combustible)) combustible = g.combustible;
-      litros = positivo(g.litros, litros);
-      rendimiento = positivo(g.rendimiento, rendimiento);
-      if (typeof g.marca === 'string') marcaDescuento = g.marca;
-      pesosDescuento = positivo(g.descuento, 0);
-      contarTiempo = g.tiempo === true;
-      valorHora = positivo(g.valorHora, valorHora);
-      if (typeof g.comuna === 'string') textoComuna = g.comuna;
-    } catch {
-      /* preferencias ilegibles: se usan los valores por defecto */
-    }
+    const g = leerGuardado();
+    prefs = leerPreferencias(g);
+    if (typeof g.comuna === 'string') textoComuna = g.comuna;
     // Desde la página de una comuna se llega con ?comuna=…
     pedida = new URLSearchParams(location.search).get('comuna') ?? '';
   }
@@ -172,17 +141,8 @@
   let restaurado = false;
   $effect(() => {
     // Solo preferencias y comuna: la ubicación exacta no se guarda.
-    const g = {
-      combustible,
-      litros,
-      rendimiento,
-      marca: marcaDescuento,
-      descuento: pesosDescuento,
-      tiempo: contarTiempo,
-      valorHora,
-      comuna: lugar?.tipo === 'comuna' ? lugar.nombre : undefined,
-    };
-    if (restaurado && carga === 'lista') localStorage.setItem(CLAVE, JSON.stringify(g));
+    const g = { ...prefs, comuna: lugar?.tipo === 'comuna' ? lugar.nombre : undefined };
+    if (restaurado && carga === 'lista') guardar(g);
   });
 
   onMount(() => {
@@ -191,51 +151,25 @@
     void cargarDatos();
     const ojo = new IntersectionObserver(([x]) => (veredictoVisible = x!.isIntersecting));
     ojo.observe(tarjeta!);
-    return () => {
-      ojo.disconnect();
-      mapa?.destruir();
-    };
-  });
-
-  // El mapa se descarga después del veredicto y solo cuando se acerca a la pantalla.
-  $effect(() => {
-    if (carga !== 'lista' || !cajaMapa || untrack(() => mapa || estadoMapa === 'error')) return;
-    const ojo = new IntersectionObserver(
-      async ([x]) => {
-        if (!x!.isIntersecting) return;
-        ojo.disconnect();
-        try {
-          const { crearMapa } = await import('../lib/mapa');
-          mapa = crearMapa(cajaMapa!, {
-            alCargar: () => (estadoMapa = 'listo'),
-            alFallar: () => (estadoMapa = 'error'),
-            alElegirPunto: (lat, lon) => {
-              textoComuna = '';
-              lugar = { tipo: 'mapa', lat, lon, nombre: 'el punto que marcaste' };
-            },
-          });
-        } catch {
-          estadoMapa = 'error';
-        }
-      },
-      { rootMargin: '100px' },
-    );
-    ojo.observe(cajaMapa);
     return () => ojo.disconnect();
   });
 
-  $effect(() => {
-    if (!mapa || !lugar) return;
-    const precios = (resultado?.todas ?? []).map((e) => e.precioFinal);
-    mapa.mostrar({
+  function elegirPunto(lat: number, lon: number) {
+    textoComuna = '';
+    lugar = { tipo: 'mapa', lat, lon, nombre: 'el punto que marcaste' };
+  }
+
+  const vista = $derived.by((): Vista | null => {
+    if (!lugar) return null;
+    return {
       estaciones,
-      combustible,
+      combustible: prefs.combustible,
       punto: lugar,
-      limites: cortes(precios),
+      limites: cortes((resultado?.todas ?? []).map((e) => e.precioFinal)),
       cercana: resultado?.cercana ?? null,
       mejor: concluye ? (resultado?.mejor ?? null) : null,
-      descuento: marcaDescuento ? { marca: marcaDescuento, pesos: positivo(pesosDescuento, 0) } : null,
-    });
+      descuento: opcionesDe(prefs).descuento ?? null,
+    };
   });
 
   const rango = $derived.by(() => {
@@ -259,7 +193,7 @@
       <h2 id="titulo-veredicto">Sacando la cuenta…</h2>
     {:else if !resultado}
       <h2 id="titulo-veredicto">No hay precios cerca</h2>
-      <p>No encontramos {NOMBRE_COMBUSTIBLE[combustible]} a menos de {RADIO_KM} km de {lugar.nombre}. Cambia de combustible o de lugar.</p>
+      <p>No encontramos {NOMBRE_COMBUSTIBLE[prefs.combustible]} a menos de {RADIO_KM} km de {lugar.nombre}. Cambia de combustible o de lugar.</p>
     {:else if !concluye}
       <p class="donde">Desde {lugar.nombre}</p>
       <h2 id="titulo-veredicto">Muy pocas para concluir</h2>
@@ -323,48 +257,7 @@
       {avisoUbicacion || 'Tu ubicación no se envía ni se guarda. El mapa sí pide a su proveedor las imágenes de la zona que ves.'}
     </p>
 
-    <fieldset class="todo">
-      <legend>Combustible</legend>
-      <div class="seg">
-        {#each NOMBRE_COMBUSTIBLE as n, i (n)}
-          <label><input type="radio" name="combustible" value={i} bind:group={combustible} /><span>{n}</span></label>
-        {/each}
-      </div>
-    </fieldset>
-
-    <div>
-      <label for="litros">Litros a cargar</label>
-      <input id="litros" type="number" inputmode="decimal" min="1" max="200" step="any" bind:value={litros} />
-    </div>
-    <div>
-      <label for="rendimiento">Rinde (km por litro)</label>
-      <input id="rendimiento" type="number" inputmode="decimal" min="1" max="60" step="any" bind:value={rendimiento} />
-    </div>
-
-    <details class="todo">
-      <summary>Descuentos y tu tiempo</summary>
-      <div class="mas">
-        <div>
-          <label for="marca">Tengo descuento en</label>
-          <select id="marca" bind:value={marcaDescuento}>
-            <option value="">Ninguna marca</option>
-            {#each marcas as m (m)}<option value={m}>{m}</option>{/each}
-          </select>
-        </div>
-        <div>
-          <label for="descuento">Pesos menos por litro</label>
-          <input id="descuento" type="number" inputmode="numeric" min="0" max="500" bind:value={pesosDescuento} />
-        </div>
-        <label class="casilla todo"><input type="checkbox" bind:checked={contarTiempo} /> Contar mi tiempo</label>
-        {#if contarTiempo}
-          <div class="todo">
-            <label for="hora">Cuánto vale una hora tuya ($)</label>
-            <input id="hora" type="number" inputmode="numeric" min="0" step="500" bind:value={valorHora} />
-            <p class="letra">Suponemos que manejas a 30 km/h.</p>
-          </div>
-        {/if}
-      </div>
-    </details>
+    <Ajustes bind:prefs {marcas} />
   </form>
 
   <section class="listado" aria-labelledby="titulo-lista">
@@ -387,27 +280,7 @@
     {/if}
   </section>
 
-  <section class="zona-mapa" aria-labelledby="titulo-mapa">
-    <h2 id="titulo-mapa" class="oculto">Mapa de bencineras</h2>
-    <div class="marco">
-      <div class="lienzo" bind:this={cajaMapa}></div>
-      {#if estadoMapa !== 'listo'}
-        <p class="aviso-mapa">
-          {estadoMapa === 'error'
-            ? 'No pudimos cargar el mapa. La lista tiene las mismas bencineras.'
-            : 'Cargando mapa…'}
-        </p>
-      {/if}
-    </div>
-    <p class="letra">Toca el mapa para mover tu punto. Todo lo del mapa está también en la lista.</p>
-    {#if rango}
-      <div class="leyenda">
-        <span>{peso(rango[0]!)}</span>
-        <span class="rampa" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-        <span>{peso(rango[1]!)}</span>
-      </div>
-    {/if}
-  </section>
+  <Mapa activo={carga === 'lista'} {vista} {rango} ayuda="Toca el mapa para mover tu punto." alElegirPunto={elegirPunto} />
 </div>
 
 {#if !veredictoVisible && resultado && concluye}
@@ -415,126 +288,3 @@
     <span>{resumen}</span><span>Ver</span>
   </button>
 {/if}
-
-<style>
-  .calc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-
-  .veredicto {
-    background: var(--sig);
-    color: var(--sobre-sig);
-    border-radius: 10px;
-    padding: 16px 18px;
-    /* Reserva el alto del veredicto para que los controles no salten al cargar. */
-    min-height: 21.5rem;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-  .veredicto.neutro { background: var(--sup); color: var(--ink); }
-  .veredicto h2 { font-size: clamp(2.3rem, 11vw, 3.6rem); line-height: 1; }
-  .veredicto.neutro h2 { font-size: 1.8rem; }
-  .donde { font-size: 0.9rem; font-weight: 600; }
-  .clave { font-size: 1.45rem; font-weight: 800; line-height: 1.2; }
-  .clave span { font-size: 0.9rem; font-weight: 600; }
-  .letra { font-size: 0.85rem; }
-  .ir {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
-    padding: 0 20px;
-    margin-top: 6px;
-    border-radius: 6px;
-    background: var(--sobre-sig);
-    color: #fff;
-    font-weight: 800;
-    text-decoration: none;
-  }
-
-  .controles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
-  .todo { grid-column: 1 / -1; }
-  .controles .letra { color: var(--mut); }
-  label, legend { display: block; font-size: 0.9rem; font-weight: 600; color: var(--mut); padding: 0; margin-bottom: 3px; }
-  input:not([type='radio'], [type='checkbox']), select, button.todo { width: 100%; }
-  fieldset { border: 0; padding: 0; margin: 0; }
-  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .seg label { position: relative; margin: 0; }
-  .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  .seg span {
-    display: grid;
-    place-items: center;
-    height: 48px;
-    border: 1.5px solid var(--line);
-    border-radius: 6px;
-    color: var(--ink);
-    font-weight: 800;
-  }
-  .seg input:checked + span { background: var(--pet); color: #fff; border-color: var(--ink); box-shadow: inset 0 -5px var(--sig); }
-  .seg input:focus-visible + span { outline: 3px solid var(--sig); box-shadow: 0 0 0 5px #10282d; }
-  summary { min-height: 48px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; text-decoration: underline; }
-  summary::before { content: '+'; font-weight: 800; text-decoration: none; }
-  details[open] summary::before { content: '−'; }
-  .mas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .casilla { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--ink); }
-  .casilla input { width: 24px; height: 24px; min-height: 0; }
-
-  .listado ol { list-style: none; margin: 8px 0; padding: 0; }
-  .listado li { border-bottom: 1px solid var(--suave); }
-  .listado li a {
-    display: grid;
-    grid-template-columns: 4.6rem 1fr auto;
-    gap: 10px;
-    align-items: center;
-    padding: 10px 4px;
-    text-decoration: none;
-  }
-  .listado li.destacada { box-shadow: inset 5px 0 var(--sig); padding-left: 8px; }
-  .listado strong { font-size: 1.2rem; font-weight: 800; }
-  .listado small { display: block; color: var(--mut); font-size: 0.82rem; font-weight: 400; line-height: 1.3; }
-  .listado em { font-style: normal; font-weight: 600; font-size: 0.9rem; text-align: right; }
-
-  .zona-mapa { display: flex; flex-direction: column; gap: 8px; }
-  .marco { position: relative; height: 420px; border-radius: 10px; overflow: hidden; background: var(--sup); }
-  .lienzo { position: absolute; inset: 0; }
-  .aviso-mapa { position: absolute; inset: auto 12px 50% 12px; margin: auto; text-align: center; color: var(--mut); }
-  .leyenda { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; }
-  .rampa { display: flex; width: 160px; height: 10px; }
-  .rampa i { flex: 1; }
-  .rampa i:nth-child(1) { background: #00796b; }
-  .rampa i:nth-child(2) { background: #56ae9c; }
-  .rampa i:nth-child(3) { background: #b9b29d; }
-  .rampa i:nth-child(4) { background: #e8793a; }
-  .rampa i:nth-child(5) { background: #c22a1c; }
-
-  .flotante {
-    position: fixed;
-    inset: auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;
-    z-index: 5;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 56px;
-    align-items: center;
-    background: var(--sig);
-    color: var(--sobre-sig);
-    border: 2px solid var(--sobre-sig);
-    font-weight: 800;
-    text-align: left;
-  }
-
-  @media (min-width: 900px) {
-    .veredicto { min-height: 19rem; }
-    .calc {
-      grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-      grid-template-areas: 'veredicto mapa' 'controles mapa' 'lista mapa';
-      grid-template-rows: auto auto 1fr;
-      column-gap: 28px;
-    }
-    .veredicto { grid-area: veredicto; }
-    .controles { grid-area: controles; }
-    .listado { grid-area: lista; }
-    .zona-mapa { grid-area: mapa; position: sticky; top: 12px; align-self: start; }
-    .marco { height: calc(100vh - 110px); min-height: 520px; }
-    .flotante { inset: auto auto 16px 16px; }
-  }
-</style>

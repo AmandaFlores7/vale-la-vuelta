@@ -5,6 +5,7 @@ import reglas from '../../../datos/reglas.json';
 import { HORAS_AVISO, MIN_PARA_CONCLUIR, NOMBRE, RADIO_KM, REPOSITORIO, ruta } from '../../config';
 import { UMBRAL_DESVIATE, UMBRAL_QUEDATE, VELOCIDAD_KMH } from '../../lib/calculo';
 import { FACTOR_CALLE } from '../../lib/distancia';
+import { DE_PASO_KM } from '../../lib/ruta';
 import { peso } from '../../lib/formato';
 import { leer } from '../../lib/servidor/leer';
 import { sitio } from '../../lib/servidor/sitio';
@@ -59,6 +60,16 @@ const DESCARTES: Record<string, string> = {
         <li>El precio incluye el descuento por marca que indiques.</li>
         <li>Si cuentas tu tiempo, se suma suponiendo que manejas a {VELOCIDAD_KMH} km/h.</li>
         <li>"Quédate": ahorro menor a {peso(UMBRAL_QUEDATE)}. "Da casi lo mismo": menor a {peso(UMBRAL_DESVIATE)}. "Desvíate": desde {peso(UMBRAL_DESVIATE)}.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>La ruta</h2>
+      <ul>
+        <li>Buscamos en una franja alrededor de la línea recta entre origen y destino, no por la carretera.</li>
+        <li>El desvío es salir de esa línea hasta la bencinera y volver (ida y vuelta × {String(FACTOR_CALLE).replace('.', ',')}).</li>
+        <li>El ahorro se compara con la más barata entre las que quedan de paso: las que agregan a lo más {DE_PASO_KM} km sobre la que menos te desvía.</li>
+        <li>No calculamos si el estanque alcanza, ni cuánto se carga en cada tramo.</li>
       </ul>
     </section>
 

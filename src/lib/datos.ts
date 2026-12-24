@@ -65,6 +65,13 @@ export function cercanas(estaciones: readonly Estacion[], punto: Punto, combusti
   return salida;
 }
 
+/** Marcas con presencia suficiente para ofrecer descuento. */
+export function marcasFrecuentes(estaciones: readonly Estacion[]): string[] {
+  const n = new Map<string, number>();
+  for (const e of estaciones) n.set(e.marca, (n.get(e.marca) ?? 0) + 1);
+  return [...n].filter(([m, c]) => c >= 50 && m !== 'Sin bandera').map(([m]) => m).sort();
+}
+
 export function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

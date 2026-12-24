@@ -30,6 +30,10 @@ export interface Vista {
   cercana: Evaluada<Cercana> | null;
   mejor: Evaluada<Cercana> | null;
   descuento: Descuento | null;
+  /** Solo en la ruta: se dibuja una línea recta desde `punto`. */
+  destino?: Punto | null;
+  rotuloPunto?: string;
+  rotuloCercana?: string;
 }
 
 export interface ControlMapa {
@@ -102,8 +106,36 @@ export function crearMapa(contenedor: HTMLElement, avisos: Avisos): ControlMapa 
     };
   }
 
+  function dibujarTramo() {
+    const { punto, destino } = vista!;
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: destino
+        ? [
+            {
+              type: 'Feature' as const,
+              geometry: { type: 'LineString' as const, coordinates: [[punto.lon, punto.lat], [destino.lon, destino.lat]] },
+              properties: {},
+            },
+          ]
+        : [],
+    };
+    const fuente = map.getSource<GeoJSONSource>('tramo');
+    if (fuente) fuente.setData(data);
+    else {
+      map.addSource('tramo', { type: 'geojson', data });
+      map.addLayer({
+        id: 'tramo',
+        type: 'line',
+        source: 'tramo',
+        paint: { 'line-color': oscuro ? '#ffd21f' : '#0b4a54', 'line-width': 3, 'line-dasharray': [2, 2] },
+      });
+    }
+  }
+
   function dibujar() {
     if (!listo || !vista) return;
+    dibujarTramo();
     const fuente = map.getSource<GeoJSONSource>('estaciones');
     if (fuente) fuente.setData(puntos());
     else {
@@ -122,22 +154,26 @@ export function crearMapa(contenedor: HTMLElement, avisos: Avisos): ControlMapa 
     }
 
     for (const m of marcadores) m.remove();
-    const { punto, cercana, mejor } = vista;
+    const { punto, destino, cercana, mejor } = vista;
     const poner = (el: HTMLElement, p: Punto, abajo = false) =>
       new Marker({ element: el, anchor: abajo ? 'top' : 'bottom' }).setLngLat([p.lon, p.lat]).addTo(map);
-    marcadores = [poner(etiqueta('yo', 'Tú'), punto, true)];
+    marcadores = [poner(etiqueta('yo', vista.rotuloPunto ?? 'Tú'), punto, true)];
+    if (destino) marcadores.push(poner(etiqueta('yo', 'Destino'), destino, true));
     if (cercana && cercana.estacion.id !== mejor?.estacion.id) {
-      marcadores.push(poner(etiqueta('cercana', `Cercana ${peso(cercana.precioFinal)}`), cercana.estacion));
+      marcadores.push(poner(etiqueta('cercana', `${vista.rotuloCercana ?? 'Cercana'} ${peso(cercana.precioFinal)}`), cercana.estacion));
     }
     if (mejor) marcadores.push(poner(etiqueta('mejor', `Conviene ${peso(mejor.precioFinal)}`), mejor.estacion));
 
     // Reencuadra solo cuando cambia el punto de partida o la recomendada.
-    const clave = `${punto.lat},${punto.lon},${mejor?.estacion.id},${cercana?.estacion.id}`;
+    const clave = `${punto.lat},${punto.lon},${destino?.lat},${destino?.lon},${mejor?.estacion.id},${cercana?.estacion.id}`;
     if (clave === encuadrado) return;
     encuadrado = clave;
     const caja = new LngLatBounds([punto.lon, punto.lat], [punto.lon, punto.lat]);
     for (const e of [cercana, mejor]) if (e) caja.extend([e.estacion.lon, e.estacion.lat]);
-    map.fitBounds(caja, { padding: 70, maxZoom: 14, animate: false });
+    if (destino) caja.extend([destino.lon, destino.lat]);
+    // En ruta, más aire abajo: ahí van los rótulos de los extremos y la atribución del mapa.
+    const padding = destino ? { top: 70, left: 70, right: 70, bottom: 110 } : 70;
+    map.fitBounds(caja, { padding, maxZoom: 14, animate: false });
   }
 
   map.on('style.load', () => {
@@ -149,7 +185,8 @@ export function crearMapa(contenedor: HTMLElement, avisos: Avisos): ControlMapa 
   map.on('error', () => !listo && avisos.alFallar());
 
   map.on('click', 'estaciones', (ev: MapLayerMouseEvent) => {
-    const e = vista?.estaciones[Number(ev.features?.[0]?.properties.id)];
+    const id = Number(ev.features?.[0]?.properties.id);
+    const e = vista?.estaciones.find((x) => x.id === id);
     const p = e?.precios[vista!.combustible];
     if (!e || !p) return;
     // Los textos vienen de la API: se insertan como texto, nunca como HTML.
