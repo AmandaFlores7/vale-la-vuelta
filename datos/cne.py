@@ -6,8 +6,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .limpiar import REGLAS
+
 API = "https://api.cne.cl"
-MIN_ESTACIONES = 1000  # menos que esto es una respuesta incompleta
+MIN_ESTACIONES = REGLAS["minimo_estaciones"]  # menos que esto es una respuesta incompleta
 USER_AGENT = "vale-la-vuelta/1.0"
 
 

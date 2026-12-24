@@ -22,7 +22,7 @@ export default defineConfig({
   webServer: {
     command: `npx astro build --outDir dist-e2e && npx astro preview --outDir dist-e2e --port ${PUERTO}`,
     url: `http://localhost:${PUERTO}/vale-la-vuelta/`,
-    env: { DATOS_DIR: 'e2e/datos', BASE: '/vale-la-vuelta', ASTRO_TELEMETRY_DISABLED: '1' },
+    env: { DATOS_DIR: 'e2e/datos', ENAP_JSON: 'e2e/enap.json', BASE: '/vale-la-vuelta', ASTRO_TELEMETRY_DISABLED: '1' },
     reuseExistingServer: false,
     timeout: 120_000,
   },

@@ -1,0 +1,5 @@
+{
+  "rango": [700, 3500],
+  "vigencia_dias": { "93": 21, "95": 21, "97": 21, "DI": 42 },
+  "minimo_estaciones": 1000
+}

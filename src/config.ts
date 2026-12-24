@@ -1,4 +1,5 @@
 export const NOMBRE = 'Vale la Vuelta';
+export const REPOSITORIO = 'https://github.com/AmandaFlores7/vale-la-vuelta';
 export const PREGUNTA = '¿Vale la pena desviarse?';
 
 /** Proveedor del mapa. Se puede cambiar sin tocar código con PUBLIC_MAPA_CLARO y PUBLIC_MAPA_OSCURO. */

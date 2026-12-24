@@ -4,7 +4,7 @@ import { sitio } from '../lib/servidor/sitio';
 
 export const GET: APIRoute = ({ site }) => {
   const { comunas, regiones, actualizado } = sitio();
-  const caminos = ['', 'comunas/', ...regiones.map((r) => `region/${r.slug}/`), ...comunas.map((c) => `comuna/${c.slug}/`)];
+  const caminos = ['', 'semana/', 'metodologia/', 'comunas/', ...regiones.map((r) => `region/${r.slug}/`), ...comunas.map((c) => `comuna/${c.slug}/`)];
   // Las direcciones solo llevan letras, números, guiones y barras: no hay nada que escapar.
   const urls = caminos.map((c) => `<url><loc>${new URL(ruta(c), site)}</loc><lastmod>${actualizado.slice(0, 10)}</lastmod></url>`);
   return new Response(

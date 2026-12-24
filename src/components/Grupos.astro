@@ -1,0 +1,30 @@
+---
+import { entero } from '../lib/formato';
+import { cuando, type Grupo } from '../lib/semana';
+
+interface Props {
+  grupos: Grupo[];
+  quien: string;
+  /** La ronda ya terminó. */
+  cerrada: boolean;
+}
+const { grupos, quien, cerrada } = Astro.props;
+const hora = (h: number | undefined) => (h === undefined && cerrada ? 'no llegó' : cuando(h));
+---
+
+<table class="compacta">
+  <thead>
+    <tr><th scope="col">{quien}</th><th scope="col">Informaron</th><th scope="col">La primera</th><th scope="col">La mitad</th><th scope="col">9 de cada 10</th></tr>
+  </thead>
+  <tbody>
+    {grupos.map((g) => (
+      <tr>
+        <th scope="row">{g.nombre}</th>
+        <td>{entero(g.ajustadas)} de {entero(g.n)}</td>
+        <td>{hora(g.primera)}</td>
+        <td>{hora(g.mitad)}</td>
+        <td>{hora(g.casiTodas)}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>

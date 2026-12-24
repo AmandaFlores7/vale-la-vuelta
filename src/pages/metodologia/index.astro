@@ -1,0 +1,117 @@
+---
+import Migas from '../../components/Migas.astro';
+import Base from '../../layouts/Base.astro';
+import reglas from '../../../datos/reglas.json';
+import { HORAS_AVISO, MIN_PARA_CONCLUIR, NOMBRE, RADIO_KM, REPOSITORIO, ruta } from '../../config';
+import { UMBRAL_DESVIATE, UMBRAL_QUEDATE, VELOCIDAD_KMH } from '../../lib/calculo';
+import { FACTOR_CALLE } from '../../lib/distancia';
+import { peso } from '../../lib/formato';
+import { leer } from '../../lib/servidor/leer';
+import { sitio } from '../../lib/servidor/sitio';
+
+const { actualizado, comunas } = sitio();
+const meta = leer('meta.json') as { crudas: number; estaciones: number; descartes: Record<string, number> };
+const n = (x: number) => new Intl.NumberFormat('es-CL', { useGrouping: 'always' }).format(x);
+const pocas = comunas.filter((c) => c.filas.length < MIN_PARA_CONCLUIR).length;
+const dias = new Set(comunas.flatMap((c) => c.historial.map((d) => d.fecha)));
+const primerDia = [...dias].sort()[0];
+const DESCARTES: Record<string, string> = {
+  precio_imposible: 'Precios fuera del rango aceptado',
+  precio_vencido: 'Precios sin actualizar hace demasiado',
+  fecha_invalida: 'Precios con fecha ilegible o futura',
+  sin_precios_vigentes: 'Estaciones sin ningún precio vigente',
+  sin_ubicacion_en_chile: 'Estaciones sin ubicación en Chile',
+  sin_codigo_o_repetida: 'Estaciones repetidas o sin código',
+  en_mantenimiento: 'Estaciones marcadas en mantención',
+  registro_invalido: 'Registros ilegibles',
+};
+---
+
+<Base
+  titulo={`Metodología, límites y descarga de datos | ${NOMBRE}`}
+  descripcion="De dónde salen los precios, cómo se calcula si conviene desviarse, qué límites tiene y descarga en CSV."
+  actualizado={actualizado}
+  migas={[{ nombre: 'Metodología', camino: 'metodologia/' }]}
+>
+  <div class="ancho pagina">
+    <Migas pasos={[{ nombre: 'Metodología' }]} />
+    <h1>Metodología</h1>
+    <p><strong>{NOMBRE} no pertenece a la CNE ni a ENAP.</strong></p>
+
+    <section>
+      <h2>Fuentes</h2>
+      <ul>
+        <li>Precios y ubicaciones: lo que cada bencinera informa a la <a href="https://api.cne.cl">Comisión Nacional de Energía</a>. Los consultamos cada hora, aunque GitHub puede atrasar la consulta.</li>
+        <li>Estimación semanal: <a href="https://www.enap.cl/informacion-comercial/informe-semanal-de-precios">informe de ENAP</a>, cargado a mano.</li>
+        <li>Comunas vecinas: <a href="https://www.bcn.cl/siit/mapas_vectoriales/index_html">Biblioteca del Congreso Nacional de Chile</a> (límites referenciales).</li>
+        <li>Mapa: OpenFreeMap, © OpenMapTiles, datos de OpenStreetMap.</li>
+        {primerDia && (
+          <li>Historial desde el {primerDia.split('-').reverse().join('-')} ({dias.size} días). Los primeros días se reconstruyeron con respuestas guardadas en <a href="https://github.com/estebanmarchant16-gif/precios-combustible">precios-combustible</a> (MIT).</li>
+        )}
+      </ul>
+    </section>
+
+    <section>
+      <h2>La cuenta</h2>
+      <p><code>costo = litros × precio + (km ida y vuelta ÷ rendimiento) × precio</code></p>
+      <p><code>ahorro = costo en la más cercana − costo en la alternativa</code></p>
+      <ul>
+        <li>El precio incluye el descuento por marca que indiques.</li>
+        <li>Si cuentas tu tiempo, se suma suponiendo que manejas a {VELOCIDAD_KMH} km/h.</li>
+        <li>"Quédate": ahorro menor a {peso(UMBRAL_QUEDATE)}. "Da casi lo mismo": menor a {peso(UMBRAL_DESVIATE)}. "Desvíate": desde {peso(UMBRAL_DESVIATE)}.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Observado y estimado</h2>
+      <ul>
+        <li><strong>Observado:</strong> los precios y la fecha que informa cada bencinera.</li>
+        <li><strong>Estimado:</strong> la distancia (línea recta × {String(FACTOR_CALLE).replace('.', ',')}), el ahorro que depende de ella y la variación que anuncia ENAP.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Limpieza</h2>
+      <ul>
+        <li>Se aceptan precios sobre {peso(reglas.rango[0]!)} y bajo {peso(reglas.rango[1]!)} por litro.</li>
+        <li>Un precio deja de estar vigente sin actualizarse en {reglas.vigencia_dias['93']} días (bencinas) o {reglas.vigencia_dias.DI} (diésel).</li>
+        <li>Si hay autoservicio más barato, se usa ese.</li>
+        <li>Con menos de {n(reglas.minimo_estaciones)} estaciones en la respuesta, no se publica nada nuevo.</li>
+      </ul>
+      <table>
+        <caption>Última descarga: {n(meta.crudas)} registros, {n(meta.estaciones)} estaciones con precios vigentes</caption>
+        <thead><tr><th scope="col">Descartado</th><th scope="col">Cantidad</th></tr></thead>
+        <tbody>
+          {Object.entries(meta.descartes).map(([k, v]) => <tr><th scope="row">{DESCARTES[k] ?? k}</th><td>{n(v)}</td></tr>)}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Límites</h2>
+      <ul>
+        <li>No conocemos las calles, el tráfico ni los peajes. Buscamos hasta {RADIO_KM} km en línea recta.</li>
+        <li>Un precio informado puede no ser el del letrero. Confírmalo antes de ir.</li>
+        <li>Con menos de {MIN_PARA_CONCLUIR} bencineras no concluimos. Hoy pasa en {n(pocas)} de {n(comunas.length)} comunas.</li>
+        <li>Las diferencias entre marcas o comunas se muestran sin explicar sus causas.</li>
+        <li>Los días sin descarga quedan en blanco en el historial.</li>
+        <li>Si los datos tienen más de {HORAS_AVISO} horas, lo avisamos arriba de cada página.</li>
+        <li>Tu ubicación no se envía ni se guarda, pero el proveedor del mapa recibe pedidos de las imágenes de la zona que miras.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Descargar los datos (CSV)</h2>
+      <ul>
+        <li><a href={ruta('descargas/estaciones.csv')} download>Precios vigentes por estación</a></li>
+        <li><a href={ruta('descargas/medianas.csv')} download>Mediana diaria por comuna</a></li>
+        <li><a href={ruta('descargas/cambios.csv')} download>Cambios de precio por estación</a></li>
+      </ul>
+      <p class="nota">
+        Separados por comas, en UTF-8. A los textos que una planilla tomaría como fórmula les anteponemos un apóstrofo.
+        Las condiciones de reutilización de los datos de la CNE no están claras: consulta a soporteapi@cne.cl antes de usarlos comercialmente.
+        El código está en <a href={REPOSITORIO}>GitHub</a>.
+      </p>
+    </section>
+  </div>
+</Base>

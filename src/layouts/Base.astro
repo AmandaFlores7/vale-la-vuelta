@@ -79,7 +79,11 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
           <img src={ruta('favicon.svg')} alt="" width="32" height="32" />
           {NOMBRE}
         </a>
-        <nav aria-label="Principal"><a href={ruta('comunas/')}>Comunas</a></nav>
+        <nav aria-label="Principal">
+          <a href={ruta('comunas/')}>Comunas</a>
+          <a href={ruta('semana/')}>Semana</a>
+          <a href={ruta('metodologia/')}>Metodología</a>
+        </nav>
         <button id="tema" type="button" hidden>Oscuro</button>
       </div>
       <div class="ancho edad" id="edad" data-actualizado={actualizado} data-horas={HORAS_AVISO}>
@@ -141,9 +145,13 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
 
 <style>
   header { background: var(--pet); color: #fff; }
-  .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 8px; }
+  .barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding-block: 8px; }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
-  nav { margin-left: auto; }
+  /* En celular los enlaces van en su propia fila. */
+  nav { order: 3; width: 100%; display: flex; gap: 22px; }
+  @media (min-width: 700px) {
+    nav { order: 0; width: auto; margin-left: auto; }
+  }
   nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
   .marca, #tema, nav a { white-space: nowrap; }
   .marca img { border: 1.5px solid #ffffff55; border-radius: 7px; }

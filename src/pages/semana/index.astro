@@ -1,0 +1,127 @@
+---
+import Avance from '../../components/Avance.astro';
+import Grupos from '../../components/Grupos.astro';
+import Jueves from '../../components/Jueves.svelte';
+import Migas from '../../components/Migas.astro';
+import Base from '../../layouts/Base.astro';
+import { MIN_PARA_CONCLUIR, NOMBRE, ruta } from '../../config';
+import { COMBUSTIBLES } from '../../lib/datos';
+import { entero, peso } from '../../lib/formato';
+import { ETIQUETA, type Combustible } from '../../lib/resumen';
+import { agrupar, ajustes, cambios, HORA, juevesDe, restarSemana } from '../../lib/semana';
+import { enap, historialEstaciones } from '../../lib/servidor/semana';
+import { sitio } from '../../lib/servidor/sitio';
+
+const { actualizado, comunas } = sitio();
+const filas = comunas.flatMap((c) => c.filas);
+const historial = historialEstaciones();
+const estimacion = enap();
+
+// Hora de Chile de la última descarga, como "AAAA-MM-DDTHH:MM".
+const local = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short' })
+  .format(new Date(actualizado))
+  .replace(' ', 'T');
+const actual = juevesDe(local.slice(0, 10));
+const horasDe = (jueves: string) => (Date.parse(`${local}Z`) - Date.parse(`${jueves}T00:00Z`)) / HORA;
+// La ronda se puede medir solo si teníamos precios anteriores a ella.
+const rondas = [actual, restarSemana(actual)]
+  .map((jueves) => {
+    const lista = Object.fromEntries(COMBUSTIBLES.map((c) => [c, ajustes(filas, historial, c, jueves)])) as Record<
+      Combustible,
+      ReturnType<typeof ajustes>
+    >;
+    return { jueves, lista, horas: horasDe(jueves), enCurso: horasDe(jueves) < 6 * 24 };
+  })
+  .filter((r) => COMBUSTIBLES.some((c) => r.lista[c].length >= MIN_PARA_CONCLUIR));
+
+const avance = Object.fromEntries(
+  (['93', '97', 'DI'] as const).map((c) => {
+    const r = cambios(ajustes(filas, historial, c, estimacion.desde));
+    return [c, { ajustadas: r.ajustadas, total: r.total }];
+  }),
+);
+
+const fecha = (iso: string) =>
+  new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+const firmado = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${peso(Math.abs(n))}`;
+---
+
+<Base
+  titulo={`Qué cambió esta semana en la bencina | ${NOMBRE}`}
+  descripcion="¿Cargo hoy o espero al jueves? Qué marcas y comunas informaron primero sus precios nuevos y cuánto tardó el resto."
+  actualizado={actualizado}
+  migas={[{ nombre: 'Semana', camino: 'semana/' }]}
+>
+  <div class="ancho pagina">
+    <Migas pasos={[{ nombre: 'Semana' }]} />
+    <h1>La semana de la bencina</h1>
+    <Jueves enap={estimacion} avance={avance} client:load />
+
+    {rondas.length === 0 && <p>Todavía no hay historial suficiente para mostrar una ronda de cambios.</p>}
+
+    {rondas.map((ronda, i) => (
+      <section aria-labelledby={`r-${ronda.jueves}`}>
+        <h2 id={`r-${ronda.jueves}`}>Desde el jueves {fecha(ronda.jueves)}{ronda.enCurso && ' (en curso)'}</h2>
+        {ronda.enCurso && (
+          <p>
+            La última descarga fue {Math.max(1, Math.round(ronda.horas))} horas después de las 00:00 del jueves: faltan
+            bencineras por informar y el orden puede cambiar.
+          </p>
+        )}
+        <table>
+          <thead><tr><th scope="col">Combustible</th><th scope="col">Informaron cambio</th><th scope="col">Suben</th><th scope="col">Bajan</th><th scope="col">Cambio típico</th></tr></thead>
+          <tbody>
+            {COMBUSTIBLES.map((c) => {
+              const r = cambios(ronda.lista[c]);
+              return (
+                <tr>
+                  <th scope="row">{ETIQUETA[c]}</th>
+                  <td>{entero(r.ajustadas)} de {entero(r.total)}</td>
+                  <td>{entero(r.suben)}</td>
+                  <td>{entero(r.bajan)}</td>
+                  <td>{r.tipico === undefined ? <span class="nota">muy pocas</span> : <strong>{firmado(r.tipico)}</strong>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {(['93', 'DI'] as const).map((c, j) => {
+          const lista = ronda.lista[c];
+          const marcas = agrupar(lista, 'marca', 20);
+          const porComuna = agrupar(lista, 'comuna').filter((g) => g.mitad !== undefined);
+          return (
+            <details open={i === 0 && j === 0}>
+              <summary>Quién informó primero: {c === 'DI' ? 'diésel' : `bencina ${c}`}</summary>
+              {cambios(lista).ajustadas < MIN_PARA_CONCLUIR ? (
+                <p>Muy pocas bencineras han informado cambio como para comparar.</p>
+              ) : (
+                <Fragment>
+                  <Avance lista={lista} hasta={ronda.enCurso ? ronda.horas : 6 * 24} />
+                  <h3>Por marca (con 20 o más bencineras)</h3>
+                  <div class="desliza" tabindex="0" role="region" aria-label={`Marcas, ${ETIQUETA[c]}`}>
+                    <Grupos grupos={marcas} quien="Marca" cerrada={!ronda.enCurso} />
+                  </div>
+                  <h3>Las 10 comunas donde antes informó la mitad</h3>
+                  {porComuna.length ? (
+                    <div class="desliza" tabindex="0" role="region" aria-label={`Comunas, ${ETIQUETA[c]}`}>
+                      <Grupos grupos={porComuna.slice(0, 10)} quien="Comuna" cerrada={!ronda.enCurso} />
+                    </div>
+                  ) : (
+                    <p>En ninguna comuna con {MIN_PARA_CONCLUIR} o más bencineras ha informado la mitad.</p>
+                  )}
+                </Fragment>
+              )}
+            </details>
+          );
+        })}
+      </section>
+    ))}
+
+    <p class="nota">
+      Las horas son las que declara cada bencinera, no cuando cambió el letrero. Este orden no dice por qué unas informan
+      antes que otras. Solo se cuentan las que ya tenían precio antes de cada ronda.{' '}
+      <a href={ruta('metodologia/')}>Cómo se calcula</a>.
+    </p>
+  </div>
+</Base>

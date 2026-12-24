@@ -3,14 +3,18 @@
 Los textos de la API son datos no confiables: aquí solo se recortan y normalizan.
 El escape se hace al mostrarlos.
 """
+import json
 import math
 from collections import Counter
 from datetime import date, timedelta
+from pathlib import Path
 
-RANGO = (700, 3500)  # $/litro; fuera de esto es error de digitación
+# Reglas compartidas con el sitio, que las publica en la metodología.
+REGLAS = json.loads((Path(__file__).parent / "reglas.json").read_text("utf-8"))
+RANGO = tuple(REGLAS["rango"])  # $/litro; fuera de esto es error de digitación
 COMBUSTIBLES = ("93", "95", "97", "DI")
 # Días que un precio sin actualizar se considera vigente. El diésel cambia menos seguido.
-VIGENCIA = {"93": 21, "95": 21, "97": 21, "DI": 42}
+VIGENCIA = REGLAS["vigencia_dias"]
 MARCAS = {"COPEC": "Copec", "SHELL": "Shell", "ARAMCO": "Aramco", "SIN BANDERA": "Sin bandera"}
 REGIONES = {
     "15": "Arica y Parinacota", "1": "Tarapacá", "2": "Antofagasta", "3": "Atacama", "4": "Coquimbo",
