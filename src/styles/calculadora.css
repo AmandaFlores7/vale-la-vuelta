@@ -44,6 +44,7 @@
 }
 
 .calc .todo { flex-basis: 100%; grid-column: 1 / -1; }
+.calc .controles > .mitad { flex: 1 1 40%; }
 .calc label, .calc legend { display: block; font-size: 0.9rem; font-weight: 600; color: var(--mut); padding: 0; margin-bottom: 3px; }
 .calc input:not([type='radio'], [type='checkbox']), .calc select, .calc button.todo { width: 100%; }
 .calc fieldset { border: 0; padding: 0; margin: 0; }
@@ -132,6 +133,7 @@
   .calc .controles > fieldset { flex: 0 1 19rem; }
   .calc .controles > div.todo { flex: 1 1 13rem; }
   .calc .controles > button { align-self: flex-end; }
+  .calc .controles > .mitad { flex: 0 1 auto; }
   .calc .controles .letra { flex-basis: 100%; }
   .calc .controles > details[open] { flex-basis: 20rem; }
   .calc .veredicto { min-height: 19rem; }
@@ -184,6 +186,7 @@
 .calc.inicio .veredicto h2 { font-size: clamp(3.4rem, 17vw, 5.5rem); letter-spacing: -0.02em; }
 .calc.inicio .veredicto.neutro h2 { font-size: 1.8rem; }
 .calc.inicio .donde { font-weight: 400; color: var(--mut); }
+.calc.inicio .donde.ejemplo { background: var(--nota); color: var(--ink); font-weight: 600; border-radius: 999px; padding: 6px 14px; }
 .calc.inicio .clave { color: var(--mut); font-size: 1.7rem; font-weight: 400; }
 .calc.inicio .letra { color: var(--mut); }
 .calc.inicio .ir { align-self: stretch; justify-content: center; background: var(--ink); color: var(--bg); margin-top: 12px; }

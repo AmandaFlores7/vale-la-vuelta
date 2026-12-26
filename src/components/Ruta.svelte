@@ -14,9 +14,10 @@
   } from '../lib/datos';
   import { FACTOR_CALLE, lineaRecta, type Punto } from '../lib/distancia';
   import { kilometros, peso } from '../lib/formato';
+  import { PRIMERAS, siguienteTanda } from '../lib/tandas';
   import type { Vista } from '../lib/mapa';
   import { guardar, leerGuardado, leerPreferencias, opcionesDe, PREFERENCIAS } from '../lib/preferencias';
-  import { ANCHOS_KM, compararRuta, enElCorredor, TRAMO_MINIMO_KM, type EnRuta } from '../lib/ruta';
+  import { ANCHOS_KM, compararRuta, DE_PASO_KM, enElCorredor, TRAMO_MINIMO_KM, type EnRuta } from '../lib/ruta';
   import Ajustes from './Ajustes.svelte';
   import Cuenta from './Cuenta.svelte';
   import Mapa from './Mapa.svelte';
@@ -37,7 +38,7 @@
   let prefs = $state({ ...PREFERENCIAS });
   let avisoUbicacion = $state('');
   let buscandoUbicacion = $state(false);
-  let verTodas = $state(false);
+  let visibles = $state(PRIMERAS);
   let veredictoVisible = $state(true);
   let tarjeta = $state<HTMLElement>();
 
@@ -54,9 +55,8 @@
   const lista = $derived.by(() => {
     if (!resultado) return [];
     const orden = concluye ? resultado.todas : [...resultado.todas].sort((a, b) => a.precioFinal - b.precioFinal);
-    if (verTodas) return orden;
-    const primeras = orden.slice(0, 5);
-    if (concluye && !primeras.includes(resultado.cercana)) primeras[4] = resultado.cercana;
+    const primeras = orden.slice(0, visibles);
+    if (concluye && !primeras.includes(resultado.cercana)) primeras[primeras.length - 1] = resultado.cercana;
     return primeras;
   });
 
@@ -84,7 +84,7 @@
 
   function fijar(cual: Extremo, lugar: Lugar | null) {
     lugares = { ...lugares, [cual]: lugar };
-    verTodas = false;
+    visibles = PRIMERAS;
   }
 
   function elegirComuna(cual: Extremo, aproximada: boolean) {
@@ -104,7 +104,7 @@
   function invertir() {
     lugares = { origen: lugares.destino, destino: lugares.origen };
     textos = { origen: textos.destino, destino: textos.origen };
-    verTodas = false;
+    visibles = PRIMERAS;
   }
 
   function usarUbicacion() {
@@ -206,31 +206,36 @@
       <datalist id="comunas">
         {#each comunas as c (c.codigo)}<option value={c.nombre}></option>{/each}
       </datalist>
-      <button type="button" onclick={usarUbicacion} disabled={buscandoUbicacion || carga !== 'lista'}>
+      <button type="button" class="mitad" onclick={usarUbicacion} disabled={buscandoUbicacion || carga !== 'lista'}>
         {buscandoUbicacion ? 'Ubicándote…' : 'Salir desde aquí'}
       </button>
-      <button type="button" onclick={invertir} disabled={!origen && !destino}>Invertir</button>
+      <button type="button" class="mitad" onclick={invertir} disabled={!origen && !destino}>Invertir</button>
       <p class="todo letra" role="status">
         {avisoUbicacion || 'Ni tu origen ni tu destino se envían o se guardan. El mapa sí pide a su proveedor las imágenes de la zona que ves.'}
       </p>
 
-      <fieldset class="todo">
-        <legend>Al tocar el mapa se marca</legend>
-        <div class="seg dos">
-          <label><input type="radio" name="marcar" value="origen" bind:group={marcar} /><span>Origen</span></label>
-          <label><input type="radio" name="marcar" value="destino" bind:group={marcar} /><span>Destino</span></label>
+      <details>
+        <summary>Mapa y franja de {ancho} km</summary>
+        <div class="mas">
+          <fieldset class="todo">
+            <legend>Al tocar el mapa se marca</legend>
+            <div class="seg dos">
+              <label><input type="radio" name="marcar" value="origen" bind:group={marcar} /><span>Origen</span></label>
+              <label><input type="radio" name="marcar" value="destino" bind:group={marcar} /><span>Destino</span></label>
+            </div>
+          </fieldset>
+          <div class="todo">
+            <label for="ancho">Buscar a cada lado del camino</label>
+            <select id="ancho" bind:value={ancho}>
+              {#each ANCHOS_KM as km (km)}<option value={km}>Hasta {km} km</option>{/each}
+            </select>
+          </div>
         </div>
-      </fieldset>
-
-      <div class="todo">
-        <label for="ancho">Buscar a cada lado del camino</label>
-        <select id="ancho" bind:value={ancho}>
-          {#each ANCHOS_KM as km (km)}<option value={km}>Hasta {km} km</option>{/each}
-        </select>
-      </div>
+      </details>
 
       <Ajustes bind:prefs {marcas} />
     </form>
+
   </div>
 
   <div class="ancho cuerpo">
@@ -271,7 +276,7 @@
           <p class="clave">Carga de paso.</p>
           <p>
             {nombre(mejor.estacion)}, {altura(mejor.estacion)}: <strong>{peso(mejor.precioFinal)}</strong> por litro,
-            {desvio(mejor.estacion)}. Salirte del camino no te ahorra nada.
+            {desvio(mejor.estacion)}. Desviarte más no te ahorra nada.
           </p>
         {:else}
           <p class="clave">Ahorras {peso(mejor.ahorro)} <span>(estimado)</span></p>
@@ -281,7 +286,7 @@
           </p>
         {/if}
         <p class="letra">
-          Precio informado el {fecha(mejor.estacion.informado)}{mejor.estacion.autoservicio ? ', en autoservicio' : ''}.
+          «De paso»: hasta {DE_PASO_KM} km de desvío más que la que menos te desvía. Precio informado el {fecha(mejor.estacion.informado)}{mejor.estacion.autoservicio ? ', en autoservicio' : ''}.
           Distancias estimadas.
         </p>
         <a class="ir" href={comoLlegar(mejor.estacion)} rel="noopener noreferrer">Cómo llegar</a>
@@ -322,10 +327,13 @@
           </li>
         {/each}
       </ol>
-      {#if candidatas.length > 5}
-        <button type="button" aria-expanded={verTodas} onclick={() => (verTodas = !verTodas)}>
-          {verTodas ? 'Ver menos' : `Ver las ${candidatas.length} bencineras del camino`}
+      {#if candidatas.length > visibles}
+        <button type="button" onclick={() => (visibles = siguienteTanda(visibles))}>
+          Ver más ({visibles} de {candidatas.length})
         </button>
+      {/if}
+      {#if visibles > PRIMERAS && candidatas.length > PRIMERAS}
+        <button type="button" onclick={() => (visibles = PRIMERAS)}>Ver menos</button>
       {/if}
     </section>
 

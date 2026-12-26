@@ -43,6 +43,7 @@ test('se puede marcar origen y destino en el mapa', async ({ page }) => {
   const mapa = page.locator('.lienzo');
   await mapa.click({ position: { x: 90, y: 90 } });
   await expect(page.getByText('Elegido: el destino que marcaste.')).toBeVisible();
+  await page.getByText(/Mapa y franja/).click();
   await page.getByRole('radio', { name: 'Origen' }).check();
   await mapa.click({ position: { x: 240, y: 300 } });
   await expect(page.getByText('Elegido: el origen que marcaste.')).toBeVisible();

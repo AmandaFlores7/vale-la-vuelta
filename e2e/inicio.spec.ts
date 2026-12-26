@@ -41,8 +41,11 @@ test('la lista tiene precios con punto de miles y se puede ver completa', async 
   const filas = page.getByRole('region', { name: 'De la que más conviene en adelante' }).getByRole('listitem');
   await expect(filas).toHaveCount(5);
   await expect(filas.first()).toContainText(/\$1\.\d{3}/);
-  await page.getByRole('button', { name: /Ver las \d+ bencineras/ }).click();
+  await page.getByRole('button', { name: /Ver más/ }).click();
   expect(await filas.count()).toBeGreaterThan(5);
+  expect(await filas.count()).toBeLessThanOrEqual(20);
+  await page.getByRole('button', { name: 'Ver menos' }).click();
+  await expect(filas).toHaveCount(5);
 });
 
 test('usa la ubicación del navegador sin enviarla', async ({ page, context }) => {
@@ -108,3 +111,9 @@ for (const tema of ['light', 'dark'] as const) {
     expect(r.violations).toEqual([]);
   });
 }
+
+test('una dirección que no existe tiene su propia página', async ({ page }) => {
+  const r = await page.goto('./no-existe/');
+  expect(r?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Esta página no existe' })).toBeVisible();
+});

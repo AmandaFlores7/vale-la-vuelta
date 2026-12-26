@@ -15,6 +15,7 @@
     type Estacion,
   } from '../lib/datos';
   import { kilometros, peso } from '../lib/formato';
+  import { PRIMERAS, siguienteTanda } from '../lib/tandas';
   import { opcionesDe, positivo, PREFERENCIAS, guardar, leerGuardado, leerPreferencias } from '../lib/preferencias';
   import { slug } from '../lib/resumen';
   import type { Vista } from '../lib/mapa';
@@ -38,7 +39,7 @@
   let prefs = $state({ ...PREFERENCIAS });
   let avisoUbicacion = $state('');
   let buscandoUbicacion = $state(false);
-  let verTodas = $state(false);
+  let visibles = $state(PRIMERAS);
   let veredictoVisible = $state(true);
   let tarjeta = $state<HTMLElement>();
 
@@ -56,9 +57,8 @@
   const lista = $derived.by(() => {
     if (!resultado) return [];
     const orden = concluye ? resultado.todas : [...resultado.todas].sort((a, b) => a.precioFinal - b.precioFinal);
-    if (verTodas) return orden;
-    const primeras = orden.slice(0, 5);
-    if (concluye && !primeras.includes(resultado.cercana)) primeras[4] = resultado.cercana;
+    const primeras = orden.slice(0, visibles);
+    if (concluye && !primeras.includes(resultado.cercana)) primeras[primeras.length - 1] = resultado.cercana;
     return primeras;
   });
 
@@ -89,7 +89,7 @@
     textoComuna = c.nombre;
     lugar = { tipo: 'comuna', lat: c.lat, lon: c.lon, nombre: c.nombre };
     avisoUbicacion = '';
-    verTodas = false;
+    visibles = PRIMERAS;
   }
 
   function usarUbicacion() {
@@ -243,7 +243,7 @@
         {@const destino = quedate ? cercana : mejor}
         <!-- Si conviene quedarse, la cuenta explica por qué no vale la pena ir a la más barata. -->
         {@const otra = quedate ? (masBarata && masBarata.precioFinal < cercana.precioFinal ? masBarata : null) : mejor}
-        <p class="donde">
+        <p class="donde" class:ejemplo={lugar.tipo === 'ejemplo'}>
           {lugar.tipo === 'ejemplo' ? `Ejemplo desde ${lugar.nombre}: elige tu comuna` : `Desde ${lugar.nombre}`}
         </p>
         <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
@@ -308,10 +308,13 @@
           </li>
         {/each}
       </ol>
-      {#if candidatas.length > 5}
-        <button type="button" aria-expanded={verTodas} onclick={() => (verTodas = !verTodas)}>
-          {verTodas ? 'Ver menos' : `Ver las ${candidatas.length} bencineras cercanas`}
+      {#if candidatas.length > visibles}
+        <button type="button" onclick={() => (visibles = siguienteTanda(visibles))}>
+          Ver más ({visibles} de {candidatas.length})
         </button>
+      {/if}
+      {#if visibles > PRIMERAS && candidatas.length > PRIMERAS}
+        <button type="button" onclick={() => (visibles = PRIMERAS)}>Ver menos</button>
       {/if}
     </section>
 
@@ -321,6 +324,6 @@
 
 {#if !veredictoVisible && resultado && concluye}
   <button type="button" class="flotante" onclick={() => tarjeta?.scrollIntoView({ behavior: 'smooth' })}>
-    <span>{resumen}</span><span>Ver</span>
+    <span>{lugar?.tipo === 'ejemplo' ? 'Ejemplo: ' : ''}{resumen}</span><span>Ver</span>
   </button>
 {/if}
