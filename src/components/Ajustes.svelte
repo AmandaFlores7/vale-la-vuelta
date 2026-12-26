@@ -14,16 +14,21 @@
   </div>
 </fieldset>
 
-<div>
-  <label for="litros">Litros a cargar</label>
-  <input id="litros" type="number" inputmode="decimal" min="1" max="200" step="any" bind:value={prefs.litros} />
-</div>
-<div>
-  <label for="rendimiento">Rinde (km por litro)</label>
-  <input id="rendimiento" type="number" inputmode="decimal" min="1" max="60" step="any" bind:value={prefs.rendimiento} />
-</div>
+<details class="auto">
+  <summary>{prefs.litros ?? 40} litros, {prefs.rendimiento ?? 12} km por litro</summary>
+  <div class="mas">
+    <div>
+      <label for="litros">Litros a cargar</label>
+      <input id="litros" type="number" inputmode="decimal" min="1" max="200" step="any" bind:value={prefs.litros} />
+    </div>
+    <div>
+      <label for="rendimiento">Rinde (km por litro)</label>
+      <input id="rendimiento" type="number" inputmode="decimal" min="1" max="60" step="any" bind:value={prefs.rendimiento} />
+    </div>
+  </div>
+</details>
 
-<details class="todo">
+<details class="extra">
   <summary>Descuentos y tu tiempo</summary>
   <div class="mas">
     <div>

@@ -19,7 +19,7 @@ import { peso } from './formato';
 
 setWorkerUrl(workerUrl);
 
-const COLORES = ['#00796b', '#56ae9c', '#b9b29d', '#e8793a', '#c22a1c'];
+const COLORES = ['#1f93a8', '#5b87ea', '#a79fc4', '#d669a4', '#a9285c'];
 const ESPERA_MS = 20_000;
 
 export interface Vista {
@@ -128,7 +128,7 @@ export function crearMapa(contenedor: HTMLElement, avisos: Avisos): ControlMapa 
         id: 'tramo',
         type: 'line',
         source: 'tramo',
-        paint: { 'line-color': oscuro ? '#ffd21f' : '#0b4a54', 'line-width': 3, 'line-dasharray': [2, 2] },
+        paint: { 'line-color': oscuro ? '#ffe45c' : '#141311', 'line-width': 3, 'line-dasharray': [2, 2] },
       });
     }
   }
@@ -148,7 +148,7 @@ export function crearMapa(contenedor: HTMLElement, avisos: Avisos): ControlMapa 
           'circle-color': ['get', 'color'],
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 5, 13, 9],
           'circle-stroke-width': 1.5,
-          'circle-stroke-color': oscuro ? '#08262c' : '#ffffff',
+          'circle-stroke-color': oscuro ? '#141311' : '#ffffff',
         },
       });
     }

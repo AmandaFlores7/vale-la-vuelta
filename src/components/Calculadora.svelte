@@ -19,6 +19,7 @@
   import { slug } from '../lib/resumen';
   import type { Vista } from '../lib/mapa';
   import Ajustes from './Ajustes.svelte';
+  import Cuenta from './Cuenta.svelte';
   import Mapa from './Mapa.svelte';
   import '../styles/calculadora.css';
 
@@ -67,6 +68,9 @@
     const t = TEXTO_VEREDICTO[resultado.veredicto];
     return resultado.veredicto === 'quedate' ? t : `${t}: ahorro estimado ${peso(resultado.mejor.ahorro)}`;
   });
+
+  // Escala de las barras: la mayor diferencia de las que se ven.
+  const tope = $derived(Math.max(1, ...lista.map((e) => Math.abs(e.ahorro))));
 
   const nombre = (e: Cercana) => `${e.marca}, ${e.direccion || e.comuna}`;
   const comoLlegar = (e: Cercana) => `https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}`;
@@ -180,109 +184,139 @@
   });
 </script>
 
-<div class="ancho calc">
-  <section
-    class="veredicto"
-    class:neutro={!resultado || !concluye}
-    bind:this={tarjeta}
-    aria-labelledby="titulo-veredicto"
-  >
-    {#if carga === 'error'}
-      <h2 id="titulo-veredicto">No pudimos cargar los precios</h2>
-      <p>Revisa tu conexión.</p>
-      <button type="button" onclick={cargarDatos}>Intentar de nuevo</button>
-    {:else if carga === 'cargando' || !lugar}
-      <h2 id="titulo-veredicto">Sacando la cuenta…</h2>
-    {:else if !resultado}
-      <h2 id="titulo-veredicto">No hay precios cerca</h2>
-      <p>No encontramos {NOMBRE_COMBUSTIBLE[prefs.combustible]} a menos de {RADIO_KM} km de {lugar.nombre}. Cambia de combustible o de lugar.</p>
-    {:else if !concluye}
-      <p class="donde">Desde {lugar.nombre}</p>
-      <h2 id="titulo-veredicto">Muy pocas para concluir</h2>
-      <p>
-        Hay {candidatas.length} {candidatas.length === 1 ? 'bencinera' : 'bencineras'} a menos de {RADIO_KM} km. Te
-        mostramos sus precios, pero con menos de {MIN_PARA_CONCLUIR} no decimos cuál conviene.
-      </p>
-    {:else}
-      {@const { cercana, mejor } = resultado}
-      <p class="donde">
-        {lugar.tipo === 'ejemplo' ? `Ejemplo desde ${lugar.nombre}: elige tu comuna` : `Desde ${lugar.nombre}`}
-      </p>
-      <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
-      {#if resultado.veredicto === 'quedate'}
-        <p class="clave">Carga en la más cercana.</p>
+<div class="calc inicio">
+  <div class="banda">
+    <form class="ancho controles" onsubmit={(e) => (e.preventDefault(), elegirComuna(true))}>
+      <div class="comuna">
+        <label class="oculto" for="comuna">Tu comuna</label>
+        <div class="junto">
+          <input
+            id="comuna"
+            list="comunas"
+            autocomplete="off"
+            placeholder="Tu comuna"
+            bind:value={textoComuna}
+            oninput={() => elegirComuna(false)}
+            onchange={() => elegirComuna(true)}
+            onfocus={(e) => e.currentTarget.select()}
+          />
+          <datalist id="comunas">
+            {#each comunas as c (c.codigo)}<option value={c.nombre}></option>{/each}
+          </datalist>
+          <button type="button" onclick={usarUbicacion} disabled={buscandoUbicacion || carga !== 'lista'}>
+            {buscandoUbicacion ? 'Ubicándote…' : 'Usar mi ubicación'}
+          </button>
+        </div>
+      </div>
+
+      <Ajustes bind:prefs {marcas} />
+      <p class="todo letra" role="status">{avisoUbicacion || 'Tu ubicación no se envía ni se guarda.'}</p>
+    </form>
+  </div>
+
+  <div class="ancho cuerpo">
+    <section
+      class="veredicto"
+      class:neutro={!resultado || !concluye}
+      bind:this={tarjeta}
+      aria-labelledby="titulo-veredicto"
+    >
+      {#if carga === 'error'}
+        <h2 id="titulo-veredicto">No pudimos cargar los precios</h2>
+        <p>Revisa tu conexión.</p>
+        <button type="button" onclick={cargarDatos}>Intentar de nuevo</button>
+      {:else if carga === 'cargando' || !lugar}
+        <h2 id="titulo-veredicto">Sacando la cuenta…</h2>
+      {:else if !resultado}
+        <h2 id="titulo-veredicto">No hay precios cerca</h2>
+        <p>No encontramos {NOMBRE_COMBUSTIBLE[prefs.combustible]} a menos de {RADIO_KM} km de {lugar.nombre}. Cambia de combustible o de lugar.</p>
+      {:else if !concluye}
+        <p class="donde">Desde {lugar.nombre}</p>
+        <h2 id="titulo-veredicto">Muy pocas para concluir</h2>
         <p>
-          {nombre(cercana.estacion)}, a {kilometros(cercana.estacion.km)}: <strong>{peso(cercana.precioFinal)}</strong> por
-          litro.
-          {#if masBarata && masBarata.precioFinal < cercana.precioFinal}
-            La más barata cuesta {peso(cercana.precioFinal - masBarata.precioFinal)} menos por litro, pero está a
-            {kilometros(masBarata.estacion.km)} y el viaje se come la diferencia.
-          {/if}
+          Hay {candidatas.length} {candidatas.length === 1 ? 'bencinera' : 'bencineras'} a menos de {RADIO_KM} km. Te
+          mostramos sus precios, pero con menos de {MIN_PARA_CONCLUIR} no decimos cuál conviene.
         </p>
       {:else}
-        <p class="clave">Ahorras {peso(mejor.ahorro)} <span>(estimado)</span></p>
-        <p>
-          {nombre(mejor.estacion)}, a {kilometros(mejor.estacion.km)}: <strong>{peso(mejor.precioFinal)}</strong> por
-          litro, contra {peso(cercana.precioFinal)} en la más cercana. Ya descontamos el viaje.
+        {@const { cercana, mejor } = resultado}
+        {@const quedate = resultado.veredicto === 'quedate'}
+        {@const destino = quedate ? cercana : mejor}
+        <!-- Si conviene quedarse, la cuenta explica por qué no vale la pena ir a la más barata. -->
+        {@const otra = quedate ? (masBarata && masBarata.precioFinal < cercana.precioFinal ? masBarata : null) : mejor}
+        <p class="donde">
+          {lugar.tipo === 'ejemplo' ? `Ejemplo desde ${lugar.nombre}: elige tu comuna` : `Desde ${lugar.nombre}`}
         </p>
+        <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
+        <p class="clave">
+          {#if quedate}
+            Carga en la más cercana
+          {:else}
+            Ahorras {peso(mejor.ahorro)} <span>(estimado)</span>
+          {/if}
+        </p>
+        <p class="donde">
+          {nombre(destino.estacion)} · a {kilometros(destino.estacion.km)} · <strong>{peso(destino.precioFinal)}</strong> por litro
+        </p>
+        <a class="ir" href={comoLlegar(destino.estacion)} rel="noopener noreferrer">
+          {destino.estacion.marca === 'Sin bandera' ? 'Cómo llegar' : `Cómo llegar a ${destino.estacion.marca}`}
+        </a>
+        <p class="letra">
+          Precio informado el {fecha(destino.estacion.informado)}{destino.estacion.autoservicio ? ', en autoservicio' : ''}.
+          Distancia estimada.
+        </p>
+        {#if otra}
+          <details class="detalle">
+            <summary>Ver la cuenta</summary>
+            {#if quedate}
+              <p class="letra">
+                La más barata cuesta {peso(cercana.precioFinal - otra.precioFinal)} menos por litro, pero está a
+                {kilometros(otra.estacion.km)} y el viaje se come la diferencia.
+              </p>
+            {:else}
+              <p class="letra">Contra {peso(cercana.precioFinal)} por litro en la más cercana. Ya descontamos el viaje.</p>
+            {/if}
+            <Cuenta
+              titulo={quedate ? `Si vas a la más barata, ${otra.estacion.marca}` : 'La cuenta, comparada con la más cercana'}
+              litros={opcionesDe(prefs).litros}
+              alla={otra.precioFinal}
+              base={cercana.precioFinal}
+              rotuloBase="En la más cercana"
+              rotuloViaje={prefs.tiempo ? 'Ir y volver, con tu tiempo' : 'Gastas de más en ir y volver'}
+              ahorro={otra.ahorro}
+            />
+          </details>
+        {/if}
       {/if}
-      <p class="letra">
-        Precio informado el {fecha(mejor.estacion.informado)}{mejor.estacion.autoservicio ? ', en autoservicio' : ''}.
-        Distancia estimada.
-      </p>
-      <a class="ir" href={comoLlegar(mejor.estacion)} rel="noopener noreferrer">Cómo llegar</a>
-    {/if}
-  </section>
-  <p class="oculto" aria-live="polite">{resumen}</p>
+    </section>
+    <p class="oculto" aria-live="polite">{resumen}</p>
 
-  <form class="controles" onsubmit={(e) => (e.preventDefault(), elegirComuna(true))}>
-    <div class="todo">
-      <label for="comuna">Tu comuna</label>
-      <input
-        id="comuna"
-        list="comunas"
-        autocomplete="off"
-        placeholder="Escribe tu comuna"
-        bind:value={textoComuna}
-        oninput={() => elegirComuna(false)}
-        onchange={() => elegirComuna(true)}
-        onfocus={(e) => e.currentTarget.select()}
-      />
-      <datalist id="comunas">
-        {#each comunas as c (c.codigo)}<option value={c.nombre}></option>{/each}
-      </datalist>
-    </div>
-    <button type="button" class="todo" onclick={usarUbicacion} disabled={buscandoUbicacion || carga !== 'lista'}>
-      {buscandoUbicacion ? 'Ubicándote…' : 'Usar mi ubicación'}
-    </button>
-    <p class="todo letra" role="status">
-      {avisoUbicacion || 'Tu ubicación no se envía ni se guarda. El mapa sí pide a su proveedor las imágenes de la zona que ves.'}
-    </p>
+    <section class="listado" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista">{concluye ? 'De la que más conviene en adelante' : 'Precios cerca'}</h2>
+      <ol>
+        {#each lista as e (e.estacion.id)}
+          <li class:destacada={concluye && e === resultado?.mejor}>
+            <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
+              <strong>{peso(e.precioFinal)}</strong>
+              <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
+              <i
+                class="barra"
+                class:pierde={e.ahorro < 0}
+                style:--ancho="{concluye ? (Math.abs(e.ahorro) / tope) * 50 : 0}%"
+                aria-hidden="true"></i>
+              <em class:pierde={concluye && e.ahorro < 0}>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
+            </a>
+          </li>
+        {/each}
+      </ol>
+      {#if candidatas.length > 5}
+        <button type="button" aria-expanded={verTodas} onclick={() => (verTodas = !verTodas)}>
+          {verTodas ? 'Ver menos' : `Ver las ${candidatas.length} bencineras cercanas`}
+        </button>
+      {/if}
+    </section>
 
-    <Ajustes bind:prefs {marcas} />
-  </form>
-
-  <section class="listado" aria-labelledby="titulo-lista">
-    <h2 id="titulo-lista">{concluye ? 'De la que más conviene en adelante' : 'Precios cerca'}</h2>
-    <ol>
-      {#each lista as e (e.estacion.id)}
-        <li class:destacada={concluye && e === resultado?.mejor}>
-          <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
-            <strong>{peso(e.precioFinal)}</strong>
-            <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
-            <em>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
-          </a>
-        </li>
-      {/each}
-    </ol>
-    {#if candidatas.length > 5}
-      <button type="button" aria-expanded={verTodas} onclick={() => (verTodas = !verTodas)}>
-        {verTodas ? 'Ver menos' : `Ver las ${candidatas.length} bencineras cercanas`}
-      </button>
-    {/if}
-  </section>
-
-  <Mapa activo={carga === 'lista'} {vista} {rango} ayuda="Toca el mapa para mover tu punto." alElegirPunto={elegirPunto} />
+    <Mapa activo={carga === 'lista'} {vista} {rango} ayuda="Toca el mapa para mover tu punto. El mapa pide a su proveedor las imágenes de la zona que ves." alElegirPunto={elegirPunto} />
+  </div>
 </div>
 
 {#if !veredictoVisible && resultado && concluye}

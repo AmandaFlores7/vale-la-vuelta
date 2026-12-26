@@ -5,11 +5,11 @@ import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 
 const require = createRequire(import.meta.url);
-const fuente = (peso: 400 | 800) => ({
-  name: 'Overpass',
+const fuente = (peso: 400 | 700) => ({
+  name: 'Source Sans 3',
   weight: peso,
   style: 'normal' as const,
-  data: readFileSync(require.resolve(`@fontsource/overpass/files/overpass-latin-${peso}-normal.woff`)),
+  data: readFileSync(require.resolve(`@fontsource/source-sans-3/files/source-sans-3-latin-${peso}-normal.woff`)),
 });
 let fuentes: ReturnType<typeof fuente>[] | undefined;
 
@@ -19,19 +19,19 @@ const caja = (style: Record<string, unknown>, children: unknown) => ({
 });
 
 export async function imagen(o: { titulo: string; cifra: string; detalle: string; pie: string }): Promise<Response> {
-  fuentes ??= [fuente(400), fuente(800)];
+  fuentes ??= [fuente(400), fuente(700)];
   const arbol = caja(
-    { width: 1200, height: 630, boxSizing: 'border-box', flexDirection: 'column', justifyContent: 'space-between', padding: 64, background: '#0b4a54', color: '#ffffff', fontFamily: 'Overpass' },
+    { width: 1200, height: 630, boxSizing: 'border-box', flexDirection: 'column', justifyContent: 'space-between', padding: 64, background: '#09071b', color: '#f7f3ff', fontFamily: 'Source Sans 3' },
     [
       caja({ flexDirection: 'column' }, [
-        caja({ fontSize: 34, fontWeight: 800, color: '#ffd21f' }, 'Vale la Vuelta'),
-        caja({ fontSize: o.titulo.length > 30 ? 60 : 76, fontWeight: 800, lineHeight: 1.1, marginTop: 12 }, o.titulo),
+        caja({ fontSize: 34, fontWeight: 700, color: '#83e9eb' }, 'Vale la Vuelta'),
+        caja({ fontSize: o.titulo.length > 30 ? 60 : 76, fontWeight: 700, lineHeight: 1.1, marginTop: 12 }, o.titulo),
       ]),
-      caja({ flexDirection: 'column', alignSelf: 'flex-start', background: '#ffd21f', color: '#10282d', borderRadius: 16, padding: '20px 36px' }, [
-        caja({ fontSize: 96, fontWeight: 800, lineHeight: 1.1 }, o.cifra),
+      caja({ flexDirection: 'column', alignSelf: 'flex-start', background: 'linear-gradient(135deg, #362596, #4330ca 55%, #4550c4)', color: '#ffffff', borderRadius: 16, padding: '20px 36px' }, [
+        caja({ fontSize: 96, fontWeight: 700, lineHeight: 1.1 }, o.cifra),
         caja({ fontSize: 34 }, o.detalle),
       ]),
-      caja({ fontSize: 28, color: '#d5e8e8' }, o.pie),
+      caja({ fontSize: 28, color: '#b9b1d6' }, o.pie),
     ],
   );
   const svg = await satori(arbol as Parameters<typeof satori>[0], { width: 1200, height: 630, fonts: fuentes });

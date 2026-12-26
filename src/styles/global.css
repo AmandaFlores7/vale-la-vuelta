@@ -1,14 +1,21 @@
+/* Crema, tinta y amarillo: inspirada en Dafi (Behance). */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #08262c);
-  --sup: light-dark(#f2f6f6, #0e333a);
-  --ink: light-dark(#0c2b31, #eaf4f3);
-  --mut: light-dark(#44605f, #a9c4c5);
-  --line: light-dark(#7d9694, #5d8a91);
-  --suave: light-dark(#d3dedd, #24505a);
-  --pet: light-dark(#0b4a54, #0d4650);
-  --sig: #ffd21f;
-  --sobre-sig: #10282d;
+  --bg: light-dark(#f6f4f1, #141311);
+  --sup: light-dark(#ffffff, #1f1d1a);
+  --ink: light-dark(#141311, #f6f4f1);
+  --mut: light-dark(#66625a, #b5b0a6);
+  --line: light-dark(#88837a, #77726a);
+  --suave: light-dark(#14131117, #f6f4f11f);
+  --pet: light-dark(#141311, #1f1d1a);
+  --sig: #ffe45c;
+  --sobre-sig: #141311;
+  --nota: light-dark(#fff3a6, #3a3414);
+  --foco: light-dark(#8a6500, #ffe45c);
+  --gana: light-dark(#2c6b2f, #b6e58f);
+  --pierde: light-dark(#b0352a, #ff9f93);
+  --letrero: light-dark(#141311, #2a2723);
+  --degradado: #ffe45c;
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
@@ -19,9 +26,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 1rem/1.5 Overpass, 'Segoe UI', system-ui, sans-serif;
+  font: 400 1.0625rem/1.5 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
 }
-h1, h2 { font-weight: 800; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1, h2 { font-weight: 600; line-height: 1.1; margin: 0; text-wrap: balance; }
 h2 { font-size: 1.35rem; }
 p { margin: 0; max-width: 68ch; }
 a { color: inherit; }
@@ -29,13 +36,13 @@ button, input, select {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
-  border: 1.5px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   min-height: 48px;
-  padding: 8px 12px;
+  padding: 8px 18px;
 }
 button { cursor: pointer; font-weight: 600; }
-:focus-visible { outline: 3px solid var(--sig); outline-offset: 2px; box-shadow: 0 0 0 5px #10282d; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 .ancho { max-width: 1240px; margin-inline: auto; padding-inline: 16px; }
 .oculto {
   position: absolute;
@@ -54,20 +61,20 @@ button { cursor: pointer; font-weight: 600; }
 
 /* Marcadores y globos del mapa (se crean fuera de Svelte). */
 .marca-mapa {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.85rem;
   line-height: 1;
   padding: 7px 9px;
-  border-radius: 6px;
-  border: 2px solid #10282d;
+  border-radius: 999px;
+  border: 1px solid #14131133;
   background: #fff;
-  color: #10282d;
+  color: #141311;
   white-space: nowrap;
   pointer-events: none;
 }
-.marca-mapa.mejor { background: var(--sig); font-size: 1rem; z-index: 2; }
-.marca-mapa.yo { border-radius: 999px; background: #10282d; color: #ffd21f; border-color: #ffd21f; }
-.maplibregl-popup-content { color: #0c2b31; font: 0.95rem/1.4 Overpass, sans-serif; }
+.marca-mapa.mejor { background: #ffe45c; color: #141311; border: 2px solid #141311; font-size: 1rem; z-index: 2; }
+.marca-mapa.yo { background: #141311; color: #fff; border: 2px solid #ffe45c; }
+.maplibregl-popup-content { color: #141311; font: 0.95rem/1.4 'Source Sans 3', sans-serif; }
 .maplibregl-popup-content strong { display: block; }
 
 /* Páginas de comunas y regiones. */
@@ -91,5 +98,11 @@ button { cursor: pointer; font-weight: 600; }
 .enlaces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .enlaces a { display: inline-flex; align-items: center; min-height: 32px; }
 .nota { color: var(--mut); font-size: 0.88rem; }
-.pagina details > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 800; text-decoration: underline; }
-.boton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 6px; background: var(--sig); color: var(--sobre-sig); font-weight: 800; text-decoration: none; }
+.pagina details > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
+.boton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+
+/* Transición entre páginas. Sin soporte en el navegador, la página cambia sin animación. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(barra-menu) { animation-duration: 0.35s; animation-timing-function: ease-in-out; }
+}

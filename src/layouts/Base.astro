@@ -1,11 +1,13 @@
 ---
-import '@fontsource/overpass/latin-400.css';
-import '@fontsource/overpass/latin-600.css';
-import '@fontsource/overpass/latin-800.css';
+import '@fontsource/source-sans-3/latin-400.css';
+import '@fontsource/source-sans-3/latin-600.css';
+import '@fontsource/source-sans-3/latin-700.css';
+import { Image } from 'astro:assets';
+import mandyLabs from '../assets/mandy-labs.png';
 import '../styles/global.css';
-import fuente400 from '@fontsource/overpass/files/overpass-latin-400-normal.woff2?url';
-import fuente600 from '@fontsource/overpass/files/overpass-latin-600-normal.woff2?url';
-import fuente800 from '@fontsource/overpass/files/overpass-latin-800-normal.woff2?url';
+import fuente400 from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?url';
+import fuente600 from '@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2?url';
+import fuente700 from '@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2?url';
 import { HORAS_AVISO, NOMBRE, ruta } from '../config';
 import { esquema, jsonLd } from '../lib/estructurados';
 
@@ -20,6 +22,13 @@ interface Props {
 }
 
 const { titulo, descripcion, actualizado, imagen = 'compartir.png', imagenTexto = NOMBRE, migas = [] } = Astro.props;
+// Las páginas de una comuna o región cuentan como parte de «Comunas».
+const secciones = [
+  { nombre: 'Comunas', camino: 'comunas/', prefijos: ['comunas/', 'comuna/', 'region/'] },
+  { nombre: 'Ruta', camino: 'ruta/', prefijos: ['ruta/'] },
+  { nombre: 'Semana', camino: 'semana/', prefijos: ['semana/'] },
+  { nombre: 'Metodología', camino: 'metodologia/', prefijos: ['metodologia/'] },
+].map((s) => ({ ...s, actual: s.prefijos.some((p) => Astro.url.pathname.startsWith(ruta(p))) }));
 const canonica = new URL(Astro.url.pathname, Astro.site);
 const absoluta = (camino = '') => new URL(ruta(camino), Astro.site).href;
 const estructurados = jsonLd(
@@ -46,7 +55,7 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{titulo}</title>
     {/* Precargar la tipografía evita que el texto salte al cambiar de fuente. */}
-    {[fuente400, fuente600, fuente800].map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin="anonymous" />)}
+    {[fuente400, fuente600, fuente700].map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin="anonymous" />)}
     <meta name="description" content={descripcion} />
     <link rel="canonical" href={canonica} />
     <link rel="icon" href={ruta('favicon.svg')} type="image/svg+xml" />
@@ -80,12 +89,8 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
           {NOMBRE}
         </a>
         <nav aria-label="Principal">
-          <a href={ruta('comunas/')}>Comunas</a>
-          <a href={ruta('ruta/')}>Ruta</a>
-          <a href={ruta('semana/')}>Semana</a>
-          <a href={ruta('metodologia/')}>Metodología</a>
+          {secciones.map((s) => <a href={ruta(s.camino)} aria-current={s.actual ? 'page' : undefined}>{s.nombre}</a>)}
         </nav>
-        <button id="tema" type="button" hidden>Oscuro</button>
       </div>
       <div class="ancho edad" id="edad" data-actualizado={actualizado} data-horas={HORAS_AVISO}>
         <span id="edad-texto">Precios descargados el {fecha}.</span>
@@ -95,11 +100,15 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
       <slot />
     </main>
     <footer class="ancho">
+      <p><button id="tema" type="button" hidden>Oscuro</button></p>
       <p>
         Precios informados por las bencineras a la <a href="https://api.cne.cl">Comisión Nacional de Energía</a>.
         Confirma el precio antes de ir. <strong>Este sitio no pertenece a la CNE ni a ENAP.</strong>
       </p>
       <p>Sin cuentas, sin publicidad y sin cookies de seguimiento.</p>
+      <p>
+        <a class="firma" href="https://mandylabs.com/">Hecho por <Image src={mandyLabs} alt="" width={44} /> Mandy Labs</a>
+      </p>
     </footer>
 
     <script>
@@ -145,19 +154,33 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
 </html>
 
 <style>
-  header { background: var(--pet); color: #fff; }
+  header { background: light-dark(#fff7cc, #221f13); border-bottom: 1px solid var(--suave); }
   .barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding-block: 8px; }
-  .marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
   /* En celular los enlaces van en su propia fila. */
   nav { order: 3; width: 100%; display: flex; gap: 22px; }
   @media (min-width: 700px) {
     nav { order: 0; width: auto; margin-left: auto; }
   }
-  nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mut); text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  nav a[aria-current] { position: relative; color: var(--ink); }
+  /* El nombre compartido hace que la barra se deslice de una página a otra. */
+  nav a[aria-current]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: light-dark(#e8b800, #ffe45c);
+    view-transition-name: barra-menu;
+  }
   .marca, #tema, nav a { white-space: nowrap; }
-  .marca img { border: 1.5px solid #ffffff55; border-radius: 7px; }
-  #tema { background: transparent; color: #fff; border-color: #ffffff80; min-height: 44px; font-size: 0.9rem; }
-  .edad { font-size: 0.9rem; padding-block: 2px 10px; color: #d5e8e8; }
-  .edad.vieja { max-width: none; background: var(--sig); color: var(--sobre-sig); font-weight: 600; padding-block: 8px; }
-  footer { padding-block: 28px 100px; font-size: 0.9rem; color: var(--mut); display: grid; gap: 8px; }
+  .marca img { border-radius: 7px; }
+  #tema { background: transparent; border-color: var(--suave); min-height: 44px; font-size: 0.9rem; font-weight: 400; }
+  .edad { font-size: 0.85rem; padding-block: 0 8px; color: var(--mut); }
+  .edad.vieja { color: var(--pierde); }
+  footer { margin-top: 36px; padding-block: 24px 100px; border-top: 1px solid var(--suave); font-size: 0.9rem; color: var(--mut); display: grid; gap: 8px; }
+  .firma { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+  .firma img { width: 22px; height: auto; }
 </style>

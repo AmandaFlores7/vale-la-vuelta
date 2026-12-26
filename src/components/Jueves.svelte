@@ -75,18 +75,18 @@
 </section>
 
 <style>
-  .jueves { background: var(--sig); color: var(--sobre-sig); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; }
+  .jueves { background: var(--letrero); color: #fff; border-radius: 24px; padding: 20px 22px; display: grid; gap: 10px; }
   /* Reserva el alto de la respuesta para que la página no salte al saber la fecha. */
   .caja { min-height: 17rem; }
   @media (min-width: 700px) {
     .caja { min-height: 10rem; }
   }
-  .respuesta { font-size: clamp(1.8rem, 8vw, 2.8rem); font-weight: 800; line-height: 1.05; margin-bottom: 8px; }
+  .respuesta { font-size: clamp(1.8rem, 8vw, 2.8rem); font-weight: 700; line-height: 1.05; margin-bottom: 8px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
   legend { font-size: 0.9rem; font-weight: 600; padding: 0; }
-  fieldset label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; }
-  fieldset input { width: 22px; height: 22px; accent-color: var(--sobre-sig); }
+  fieldset label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; }
+  fieldset input { width: 22px; height: 22px; accent-color: #ffe45c; }
   .litros { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-  .litros input { width: 6rem; background: #fff; color: var(--sobre-sig); border-color: var(--sobre-sig); }
+  .litros input { width: 6rem; background: #fff; color: #141311; border-color: #fff; }
   .letra { font-size: 0.85rem; }
 </style>
