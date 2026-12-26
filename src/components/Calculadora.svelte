@@ -83,6 +83,19 @@
     return e.ahorro >= 0 ? `Ahorras ${peso(e.ahorro)}` : `Pierdes ${peso(-e.ahorro)}`;
   }
 
+  // Solo con una comuna elegida: la ubicación exacta no sale del navegador.
+  const compartir = $derived.by(() => {
+    if (lugar?.tipo !== 'comuna' || !resultado || !concluye) return '';
+    const { cercana, mejor, veredicto } = resultado;
+    const quedate = veredicto === 'quedate';
+    const e = quedate ? cercana : mejor;
+    const enlace = `${location.origin}${ruta()}?comuna=${slug(lugar.nombre)}&combustible=${prefs.combustible}`;
+    const consejo = quedate ? 'carga en la más cercana' : `en mi carga ahorro unos ${peso(mejor.ahorro)}`;
+    // El precio sin descuento: quien recibe el enlace puede no tenerlo.
+    const texto = `${TEXTO_VEREDICTO[veredicto]} desde ${lugar.nombre} (${NOMBRE_COMBUSTIBLE[prefs.combustible]}): ${consejo}. ${nombre(e.estacion)}, ${peso(e.estacion.precio)} por litro.\n${enlace}`;
+    return `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  });
+
   function elegirComuna(aproximada: boolean) {
     const c = buscarComuna(comunas, textoComuna, aproximada);
     if (!c) return;
@@ -141,7 +154,11 @@
     prefs = leerPreferencias(g);
     if (typeof g.comuna === 'string') textoComuna = g.comuna;
     // Desde la página de una comuna se llega con ?comuna=…
-    pedida = new URLSearchParams(location.search).get('comuna') ?? '';
+    const enlace = new URLSearchParams(location.search);
+    pedida = enlace.get('comuna') ?? '';
+    // Un enlace compartido trae también el combustible.
+    const combustible = enlace.get('combustible');
+    if (combustible) prefs = leerPreferencias({ ...g, combustible: Number(combustible) });
   }
 
   let restaurado = false;
@@ -285,6 +302,9 @@
               ahorro={otra.ahorro}
             />
           </details>
+        {/if}
+        {#if compartir}
+          <a class="compartir" href={compartir} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
         {/if}
       {/if}
     </section>

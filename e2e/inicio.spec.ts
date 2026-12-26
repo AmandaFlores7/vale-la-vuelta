@@ -48,6 +48,23 @@ test('la lista tiene precios con punto de miles y se puede ver completa', async 
   await expect(filas).toHaveCount(5);
 });
 
+test('comparte la comuna y el combustible, nunca la ubicación', async ({ page, context }) => {
+  await mapaDePrueba(page);
+  await page.goto('./?comuna=providencia&combustible=3');
+  await expect(page.getByLabel('Tu comuna')).toHaveValue('Providencia');
+  await expect(page.getByRole('radio', { name: 'Diésel' })).toBeChecked();
+  const enlace = page.getByRole('link', { name: 'Compartir por WhatsApp' });
+  const texto = new URL((await enlace.getAttribute('href'))!).searchParams.get('text');
+  expect(texto).toContain('desde Providencia (Diésel)');
+  expect(texto).toContain('/vale-la-vuelta/?comuna=providencia&combustible=3');
+
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -33.4567, longitude: -70.5987 });
+  await page.getByRole('button', { name: 'Usar mi ubicación' }).click();
+  await expect(veredicto(page).getByText('Desde tu ubicación')).toBeVisible();
+  await expect(enlace).toHaveCount(0);
+});
+
 test('usa la ubicación del navegador sin enviarla', async ({ page, context }) => {
   await mapaDePrueba(page);
   const pedidos: string[] = [];

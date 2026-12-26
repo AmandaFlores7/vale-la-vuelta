@@ -69,7 +69,10 @@ Del 16 al 24 de diciembre de 2026 se reconstruyó con respuestas de la API de la
 
 Cada miércoles hay que actualizar a mano `datos/enap.json` (`publicado`, `desde`, `fuente` y la variación
 por combustible) con el [informe de ENAP](https://www.enap.cl/informacion-comercial/informe-semanal-de-precios)
-y hacer push. Las reglas de limpieza están en `datos/reglas.json` y el sitio las publica en la metodología.
+y hacer push. Si el miércoles en la noche sigue la estimación anterior, `.github/workflows/recordar-enap.yml` abre una
+incidencia en el repositorio y GitHub avisa por correo.
+
+Las reglas de limpieza están en `datos/reglas.json` y el sitio las publica en la metodología.
 Los datos de prueba del navegador se regeneran con `python -m e2e.generar_datos`.
 
 ## Comunas vecinas

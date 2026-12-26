@@ -1,0 +1,40 @@
+name: Recordar la estimación de ENAP
+
+on:
+  schedule:
+    - cron: '23 0 * * 4' # miércoles en la noche en Chile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  recordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Abrir una incidencia si datos/enap.json no es de esta semana
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hoy=$(TZ=America/Santiago date +%F)
+          # El último miércoles, contando hoy.
+          atras=$(( ($(TZ=America/Santiago date +%u) + 4) % 7 ))
+          miercoles=$(date -d "$hoy -$atras days" +%F)
+          publicado=$(node -p "require('./datos/enap.json').publicado")
+          if [[ ! "$publicado" < "$miercoles" ]]; then
+            echo "Al día: publicada el $publicado."
+            exit 0
+          fi
+          titulo="Actualizar la estimación de ENAP ($miercoles)"
+          # Una sola por semana, aunque ya esté cerrada.
+          if gh issue list --state all --limit 20 --json title -q '.[].title' | grep -qxF "$titulo"; then
+            exit 0
+          fi
+          gh issue create --title "$titulo" --assignee "$GITHUB_REPOSITORY_OWNER" --body "\`datos/enap.json\` sigue con la estimación publicada el $publicado.
+
+          Actualiza \`publicado\`, \`desde\`, \`fuente\` y la variación por combustible con el [informe de ENAP](https://www.enap.cl/informacion-comercial/informe-semanal-de-precios), y haz push. Después cierra esta incidencia."
