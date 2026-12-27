@@ -36,7 +36,7 @@
     </tr>
   </tbody>
   <tfoot>
-    <tr class:mal={ahorro < 0}>
+    <tr class={{ mal: ahorro < 0 }}>
       <th scope="row">{ahorro < 0 ? 'Terminas perdiendo' : 'Te queda'}</th>
       <td>{peso(Math.abs(ahorro))}</td>
     </tr>

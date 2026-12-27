@@ -253,9 +253,7 @@
 
   <div class="ancho cuerpo">
     <section
-      class="veredicto"
-      class:neutro={!resultado || !concluye}
-      class:con-cuenta={resultado && concluye && resultado.veredicto !== 'quedate'}
+      class={['veredicto', { neutro: !resultado || !concluye, 'con-cuenta': resultado && concluye && resultado.veredicto !== 'quedate' }]}
       bind:this={tarjeta}
       aria-labelledby="titulo-veredicto"
     >
@@ -281,7 +279,7 @@
           precios, pero con menos de {MIN_PARA_CONCLUIR} no decimos cuál conviene.
         </p>
       {:else}
-        {@const { cercana, mejor } = resultado}
+        {const { cercana, mejor } = $derived(resultado)}
         <div class="dicho">
         <p class="donde">De {origen.nombre} a {destino.nombre}</p>
         <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
@@ -326,16 +324,15 @@
       {/if}
       <ol>
         {#each lista as e (e.estacion.id)}
-          <li class:destacada={concluye && e === resultado?.mejor}>
+          <li class={{ destacada: concluye && e === resultado?.mejor }}>
             <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
               <strong>{peso(e.precioFinal)}</strong>
               <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
               <i
-                class="barra"
-                class:pierde={e.ahorro < 0}
+                class={['barra', { pierde: e.ahorro < 0 }]}
                 style:--ancho="{concluye ? (Math.abs(e.ahorro) / tope) * 50 : 0}%"
                 aria-hidden="true"></i>
-              <em class:pierde={concluye && e.ahorro < 0}>{diferencia(e)}<small>{desvio(e.estacion)}<br />km {Math.round(e.estacion.alKm)}</small></em>
+              <em class={{ pierde: concluye && e.ahorro < 0 }}>{diferencia(e)}<small>{desvio(e.estacion)}<br />km {Math.round(e.estacion.alKm)}</small></em>
             </a>
           </li>
         {/each}

@@ -248,8 +248,7 @@
 
   <div class="ancho cuerpo">
     <section
-      class="veredicto"
-      class:neutro={!resultado || !concluye}
+      class={['veredicto', { neutro: !resultado || !concluye }]}
       bind:this={tarjeta}
       aria-labelledby="titulo-veredicto"
     >
@@ -273,11 +272,11 @@
           mostramos sus precios, pero con menos de {MIN_PARA_CONCLUIR} no decimos cuál conviene.
         </p>
       {:else}
-        {@const { cercana, mejor } = resultado}
-        {@const quedate = resultado.veredicto === 'quedate'}
-        {@const destino = quedate ? cercana : mejor}
+        {const { cercana, mejor } = $derived(resultado)}
+        {const quedate = $derived(resultado.veredicto === 'quedate')}
+        {const destino = $derived(quedate ? cercana : mejor)}
         <!-- Si conviene quedarse, la cuenta explica por qué no vale la pena ir a la más barata. -->
-        {@const otra = quedate ? (masBarata && masBarata.precioFinal < cercana.precioFinal ? masBarata : null) : mejor}
+        {const otra = $derived(quedate ? (masBarata && masBarata.precioFinal < cercana.precioFinal ? masBarata : null) : mejor)}
         <p class="donde">Desde {lugar.nombre}</p>
         <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
         <p class="clave">
@@ -331,16 +330,15 @@
         <h2 id="titulo-lista">{concluye ? 'De la que más conviene en adelante' : 'Precios cerca'}</h2>
         <ol>
           {#each lista as e (e.estacion.id)}
-            <li class:destacada={concluye && e === resultado?.mejor}>
+            <li class={{ destacada: concluye && e === resultado?.mejor }}>
               <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
                 <strong>{peso(e.precioFinal)}</strong>
                 <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
                 <i
-                  class="barra"
-                  class:pierde={e.ahorro < 0}
+                  class={['barra', { pierde: e.ahorro < 0 }]}
                   style:--ancho="{concluye ? (Math.abs(e.ahorro) / tope) * 50 : 0}%"
                   aria-hidden="true"></i>
-                <em class:pierde={concluye && e.ahorro < 0}>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
+                <em class={{ pierde: concluye && e.ahorro < 0 }}>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
               </a>
             </li>
           {/each}
