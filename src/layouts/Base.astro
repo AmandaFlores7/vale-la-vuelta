@@ -24,11 +24,16 @@ interface Props {
 const { titulo, descripcion, actualizado, imagen = 'compartir.png', imagenTexto = NOMBRE, migas = [] } = Astro.props;
 // Las páginas de una comuna o región cuentan como parte de «Comunas».
 const secciones = [
+  // La portada no tiene prefijo: se compara la dirección completa.
+  { nombre: 'Inicio', camino: '', prefijos: [] as string[] },
   { nombre: 'Comunas', camino: 'comunas/', prefijos: ['comunas/', 'comuna/', 'region/'] },
   { nombre: 'Ruta', camino: 'ruta/', prefijos: ['ruta/'] },
   { nombre: 'Semana', camino: 'semana/', prefijos: ['semana/'] },
   { nombre: 'Metodología', camino: 'metodologia/', prefijos: ['metodologia/'] },
-].map((s) => ({ ...s, actual: s.prefijos.some((p) => Astro.url.pathname.startsWith(ruta(p))) }));
+].map((s) => ({
+  ...s,
+  actual: s.camino ? s.prefijos.some((p) => Astro.url.pathname.startsWith(ruta(p))) : Astro.url.pathname === ruta(),
+}));
 const canonica = new URL(Astro.url.pathname, Astro.site);
 const absoluta = (camino = '') => new URL(ruta(camino), Astro.site).href;
 const estructurados = jsonLd(
@@ -158,9 +163,9 @@ const fecha = new Intl.DateTimeFormat('es-CL', {
   .barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding-block: 8px; }
   .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.2rem; text-decoration: none; min-height: 44px; }
   /* En celular los enlaces van en su propia fila. */
-  nav { order: 3; width: 100%; display: flex; gap: 22px; }
+  nav { order: 3; width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
   @media (min-width: 700px) {
-    nav { order: 0; width: auto; margin-left: auto; }
+    nav { order: 0; width: auto; margin-left: auto; gap: 22px; }
   }
   nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mut); text-decoration: none; }
   nav a:hover { color: var(--ink); }

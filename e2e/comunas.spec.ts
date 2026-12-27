@@ -47,3 +47,11 @@ for (const camino of ['comunas/', 'comuna/nunoa/', 'region/metropolitana/']) {
     });
   }
 }
+
+test('el menú permite volver a la portada', async ({ page }) => {
+  await page.goto('./comunas/');
+  const menu = page.getByRole('navigation', { name: 'Principal' });
+  await menu.getByRole('link', { name: 'Inicio' }).click();
+  await expect(page).toHaveURL(/\/vale-la-vuelta\/$/);
+  await expect(menu.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+});
