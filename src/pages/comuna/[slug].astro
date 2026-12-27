@@ -8,6 +8,7 @@ import { COMBUSTIBLES } from '../../lib/datos';
 import { peso } from '../../lib/formato';
 import { ETIQUETA, porPrecio, serie, textosComuna, type Combustible } from '../../lib/resumen';
 import { sitio, type Comuna } from '../../lib/servidor/sitio';
+import '../../styles/comunas.css';
 
 export function getStaticPaths() {
   return sitio().comunas.map((comuna) => ({ params: { slug: comuna.slug }, props: { comuna } }));
@@ -24,18 +25,33 @@ const presentes = COMBUSTIBLES.filter((c) => resumen[c]);
 const principal: Combustible | undefined = presentes[0];
 const parrafos = textosComuna({ nombre, region: region.nombre, total: filas.length, resumen, resumenRegion: region.resumen, vecinas });
 
-const grafico: FilaGrafico[] = principal
-  ? [comuna, ...vecinas]
-      .filter((c) => c.resumen[principal]?.concluye)
-      .map((c) => ({
-        nombre: c.nombre,
-        ...(c === comuna ? { actual: true } : { camino: `comuna/${c.slug}/` }),
-        ...c.resumen[principal]!,
-      }))
-      .sort((a, b) => a.mediana - b.mediana)
-  : [];
-const pocas = principal ? vecinas.filter((v) => !v.resumen[principal]?.concluye) : vecinas;
-
+const paneles = presentes.map((c) => {
+  const r = resumen[c]!;
+  const orden = porPrecio(filas, c);
+  const comparadas = [comuna, ...vecinas]
+    .filter((x) => x.resumen[c]?.concluye)
+    .map((x) => ({ nombre: x.nombre, ...(x === comuna ? { actual: true } : { camino: `comuna/${x.slug}/` }), ...x.resumen[c]! }) as FilaGrafico)
+    .sort((a, b) => a.mediana - b.mediana);
+  const otras = comparadas.filter((x) => !x.actual);
+  const enRegion = region.resumen[c];
+  const exceso = r.concluye && enRegion ? r.mediana - enRegion.mediana : undefined;
+  return {
+    c,
+    r,
+    primera: orden[0]!,
+    resto: orden.slice(1),
+    comparadas,
+    vecina: otras[0],
+    enRegion,
+    exceso,
+    pocas: vecinas.filter((v) => !v.resumen[c]?.concluye),
+    combustible: c === 'DI' ? 'Diésel' : `Bencina ${c}`,
+  };
+});
+const respuesta = (d: number) =>
+  d === 0 ? 'Está igual que lo típico de la región.' : d > 0 ? `${d < 30 ? 'Sí, un poco' : 'Sí'}: ${peso(d)} sobre lo típico de la región.` : `No: ${peso(-d)} bajo lo típico de la región.`;
+const comoLlegar = (f: { lat: number; lon: number }) => `https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lon}`;
+const calcular = (c: Combustible) => `${ruta()}?comuna=${comuna.slug}&combustible=${COMBUSTIBLES.indexOf(c)}`;
 const historias = presentes.map((c) => ({ c, puntos: serie(comuna.historial, c) })).filter((h) => h.puntos.length);
 const dias = Math.max(0, ...historias.map((h) => h.puntos.length));
 const fecha = (iso: string) => iso.slice(0, 10).split('-').reverse().join('-');
@@ -51,85 +67,130 @@ const descripcion = `Precios de bencina 93, 95, 97 y diésel informados en ${nom
   imagenTexto={`Bencina en ${nombre}`}
   migas={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre, camino: `region/${region.slug}/` }, { nombre, camino: `comuna/${comuna.slug}/` }]}
 >
-  <div class="ancho pagina">
+  <div class="ancho pagina comuna">
     <Migas pasos={[{ nombre: 'Comunas', camino: 'comunas/' }, { nombre: region.nombre, camino: `region/${region.slug}/` }, { nombre }]} />
     <h1>Bencina en {nombre}</h1>
-    {parrafos.map((p) => <p>{p}</p>)}
-    <p><a class="boton" href={`${ruta()}?comuna=${comuna.slug}`}>Calcular si me conviene desviarme</a></p>
+    <p class="nota">{filas.length} {filas.length === 1 ? 'bencinera' : 'bencineras'} con precios vigentes.</p>
+    <fieldset class="combustibles">
+      <legend class="oculto">Combustible</legend>
+      {presentes.map((c) => (
+        <label><input type="radio" name="combustible" id={`c-${c}`} checked={c === principal} /><span>{ETIQUETA[c]}</span></label>
+      ))}
+    </fieldset>
 
-    <section aria-labelledby="t-precios">
-      <h2 id="t-precios">{presentes.every((c) => resumen[c]!.concluye) ? 'Precio típico' : 'Precios informados'}</h2>
-      <table>
-        <thead><tr><th scope="col">Combustible</th><th scope="col">Típico</th><th scope="col">Desde y hasta</th><th scope="col">Bencineras</th></tr></thead>
-        <tbody>
-          {presentes.map((c) => {
-            const r = resumen[c]!;
-            return (
-              <tr>
-                <th scope="row">{ETIQUETA[c]}</th>
-                <td>{r.concluye ? <strong>{peso(r.mediana)}</strong> : <span class="nota">muy pocas</span>}</td>
-                <td>{r.min === r.max ? peso(r.min) : `${peso(r.min)} a ${peso(r.max)}`}</td>
-                <td>{r.n}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
-
-    <section aria-labelledby="t-baratas">
-      <h2 id="t-baratas">{principal && resumen[principal]!.concluye ? 'Las más baratas' : 'Cada precio'}</h2>
-      <div class="columnas">
-        {presentes.map((c) => {
-          const orden = porPrecio(filas, c);
-          const lista = resumen[c]!.concluye ? orden.slice(0, 5) : orden;
-          return (
-            <div>
-              <h3>{ETIQUETA[c]}</h3>
-              <ol class="precios">
-                {lista.map((f) => (
-                  <li>
-                    <strong>{peso(f.p[c]![0])}</strong>
-                    <span>{f.marca}<small>{f.dir}. Informado el {fecha(f.p[c]![1])}{f.p[c]![2] ? ', autoservicio' : ''}</small></span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-
-    {vecinas.length > 0 && principal && (
-      <section aria-labelledby="t-vecinas">
-        <h2 id="t-vecinas">Comunas vecinas: {principal === 'DI' ? 'diésel' : `bencina ${principal}`}</h2>
-        {grafico.length > 1 ? (
-          <Dispersion filas={grafico} titulo={`Precio típico en ${nombre} y sus vecinas`} />
-        ) : (
-          <p>No hay suficientes comunas con {MIN_PARA_CONCLUIR} o más bencineras para comparar.</p>
-        )}
-        {pocas.length > 0 && (
-          <p class="nota">
-            Vecinas sin comparar por tener menos de {MIN_PARA_CONCLUIR} bencineras:{' '}
-            {pocas.map((v, i) => <Fragment>{i > 0 && ', '}<a href={ruta(`comuna/${v.slug}/`)}>{v.nombre}</a></Fragment>)}.
-          </p>
-        )}
-      </section>
-    )}
-
-    <section aria-labelledby="t-historial">
-      <h2 id="t-historial">Historial del precio típico</h2>
-      {historias.length === 0 ? (
-        <p>No mostramos historial: solo cuentan los días con {MIN_PARA_CONCLUIR} o más bencineras.</p>
-      ) : (
-        <Fragment>
-          {dias < 14 && <p>Hay {dias} {dias === 1 ? 'día' : 'días'} registrados: todavía es muy poco para hablar de tendencia.</p>}
-          <div class="columnas">
-            {historias.map((h) => <Historia titulo={ETIQUETA[h.c]} puntos={h.puntos} />)}
+    <div class="reparto">
+      <div>
+        {paneles.map(({ c, r, primera, resto, combustible }) => (
+          <div class="panel" data-c={c}>
+            <section class="barata" aria-labelledby={`t-barata-${c}`}>
+              <h2 id={`t-barata-${c}`}>{r.concluye ? `La más barata en ${nombre}` : 'El menor precio informado'}</h2>
+              <p class="precio">{peso(primera.p[c]![0])}</p>
+              <p class="donde">{primera.marca}, {primera.dir}</p>
+              <p class="cuando">{combustible} · informado el {fecha(primera.p[c]![1])}{primera.p[c]![2] ? ', en autoservicio' : ''}</p>
+              <a class="boton" href={comoLlegar(primera)} rel="noopener noreferrer">Cómo llegar</a>
+              <p class="calcula">¿Vale la pena ir? <a href={calcular(c)}>Calcúlalo con tu auto</a></p>
+            </section>
+            {resto.length > 0 && (
+              <section aria-labelledby={`t-resto-${c}`}>
+                <h2 id={`t-resto-${c}`}>{r.concluye ? 'Las que siguen' : 'Cada precio'}</h2>
+                {[r.concluye ? resto.slice(0, 4) : resto, r.concluye ? resto.slice(4) : []].map((tramo, i) => {
+                  const lista = (
+                    <ol class="precios">
+                      {tramo.map((f) => (
+                        <li>
+                          <strong>{peso(f.p[c]![0])}</strong>
+                          <span>
+                            <a href={comoLlegar(f)} rel="noopener noreferrer">{f.marca}</a>
+                            <small>{f.dir}. Informado el {fecha(f.p[c]![1])}{f.p[c]![2] ? ', autoservicio' : ''}</small>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  );
+                  if (!tramo.length) return null;
+                  return i === 0 ? lista : <details><summary>Ver las {resto.length + 1}</summary>{lista}</details>;
+                })}
+              </section>
+            )}
           </div>
-        </Fragment>
-      )}
-    </section>
+        ))}
+      </div>
+
+      <div>
+        {paneles.map(({ c, r, comparadas, vecina, enRegion, exceso, pocas, combustible }) => (
+          <div class="panel" data-c={c}>
+            <section class="caja" aria-labelledby={`t-cara-${c}`}>
+              {exceso === undefined ? (
+                <Fragment>
+                  <h2 id={`t-cara-${c}`}>Muy pocas para comparar</h2>
+                  <p>Con menos de {MIN_PARA_CONCLUIR} precios de {combustible.toLowerCase()} no sacamos conclusiones sobre la comuna.</p>
+                </Fragment>
+              ) : (
+                <Fragment>
+                  <h2 id={`t-cara-${c}`}>¿Es cara {nombre}?</h2>
+                  <p>{respuesta(exceso)}</p>
+                  <dl>
+                    <div><dt>{nombre} (típico)</dt><dd>{peso(r.mediana)}</dd></div>
+                    <div><dt>Región {region.nombre}</dt><dd>{peso(enRegion!.mediana)}</dd></div>
+                    {vecina && <div><dt>{vecina.nombre}, la vecina más barata</dt><dd>{peso(vecina.mediana)}</dd></div>}
+                  </dl>
+                </Fragment>
+              )}
+            </section>
+            {vecinas.length > 0 && (
+              <details class="caja">
+                <summary>Comunas vecinas</summary>
+                {comparadas.length > 1 ? (
+                  <Dispersion filas={comparadas} titulo={`Precio típico en ${nombre} y sus vecinas, ${combustible.toLowerCase()}`} />
+                ) : (
+                  <p>No hay suficientes comunas con {MIN_PARA_CONCLUIR} o más bencineras para comparar.</p>
+                )}
+                {pocas.length > 0 && (
+                  <p class="nota">
+                    Con menos de {MIN_PARA_CONCLUIR} bencineras:{' '}
+                    {pocas.map((v, i) => <Fragment>{i > 0 && ', '}<a href={ruta(`comuna/${v.slug}/`)}>{v.nombre}</a></Fragment>)}.
+                  </p>
+                )}
+              </details>
+            )}
+          </div>
+        ))}
+
+        <details class="caja">
+          <summary>Historial del precio típico</summary>
+          {historias.length === 0 ? (
+            <p>No mostramos historial: solo cuentan los días con {MIN_PARA_CONCLUIR} o más bencineras.</p>
+          ) : (
+            <Fragment>
+              {dias < 14 && <p>Hay {dias} {dias === 1 ? 'día' : 'días'} registrados: todavía es muy poco para hablar de tendencia.</p>}
+              {historias.map((h) => <Historia titulo={ETIQUETA[h.c]} puntos={h.puntos} />)}
+            </Fragment>
+          )}
+        </details>
+
+        <details class="caja">
+          <summary>Todas las cifras de {nombre}</summary>
+          {parrafos.map((p) => <p>{p}</p>)}
+          <h2>{presentes.every((c) => resumen[c]!.concluye) ? 'Precio típico' : 'Precios informados'}</h2>
+          <table>
+            <thead><tr><th scope="col">Combustible</th><th scope="col">Típico</th><th scope="col">Desde y hasta</th><th scope="col">Bencineras</th></tr></thead>
+            <tbody>
+              {presentes.map((c) => {
+                const r = resumen[c]!;
+                return (
+                  <tr>
+                    <th scope="row">{ETIQUETA[c]}</th>
+                    <td>{r.concluye ? <strong>{peso(r.mediana)}</strong> : <span class="nota">muy pocas</span>}</td>
+                    <td>{r.min === r.max ? peso(r.min) : `${peso(r.min)} a ${peso(r.max)}`}</td>
+                    <td>{r.n}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </div>
 
     <p class="nota">
       Comunas vecinas según los límites de la <a href="https://www.bcn.cl/siit/mapas_vectoriales/index_html">Biblioteca del Congreso Nacional de Chile</a> (referenciales).

@@ -5,11 +5,12 @@ test('de la lista se llega a la comuna, a su región y a la calculadora', async 
   await page.route('https://tiles.openfreemap.org/**', (r) => r.abort());
   await page.goto('./');
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Comunas' }).click();
-  await page.getByRole('link', { name: 'Ñuñoa', exact: true }).click();
+  await page.getByRole('link', { name: /^Ñuñoa/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bencina en Ñuñoa' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Las más baratas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'La más barata en Ñuñoa' })).toBeVisible();
+  await page.getByText('Historial del precio típico').click();
   await expect(page.getByText('todavía es muy poco para hablar de tendencia')).toBeVisible();
-  await page.getByRole('link', { name: 'Calcular si me conviene desviarme' }).click();
+  await page.getByRole('link', { name: 'Calcúlalo con tu auto' }).click();
   await expect(page.getByLabel('Tu comuna')).toHaveValue('Ñuñoa');
   await page.goBack();
   await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('link', { name: 'Metropolitana' }).click();
@@ -19,7 +20,8 @@ test('de la lista se llega a la comuna, a su región y a la calculadora', async 
 test('con menos de 5 bencineras no hay ranking ni precio típico', async ({ page }) => {
   await page.goto('comuna/arica/');
   await expect(page.getByRole('heading', { name: 'Cada precio' })).toBeVisible();
-  await expect(page.getByText('no sacamos conclusiones')).toBeVisible();
+  await expect(page.getByText('no sacamos conclusiones').first()).toBeVisible();
+  await page.getByText('Todas las cifras de Arica').click();
   await expect(page.getByRole('heading', { name: 'Precios informados' })).toBeVisible();
 });
 
@@ -54,4 +56,16 @@ test('el menú permite volver a la portada', async ({ page }) => {
   await menu.getByRole('link', { name: 'Inicio' }).click();
   await expect(page).toHaveURL(/\/vale-la-vuelta\/$/);
   await expect(menu.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('la lista se filtra al buscar y el combustible cambia la página de la comuna', async ({ page }) => {
+  await page.goto('comunas/');
+  await page.getByRole('searchbox', { name: 'Busca tu comuna' }).fill('nunoa');
+  await expect(page.getByRole('link', { name: /^Ñuñoa/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Providencia/ })).toBeHidden();
+  await page.getByRole('link', { name: /^Ñuñoa/ }).click();
+  const diesel = page.getByRole('radio', { name: 'Diésel' });
+  await diesel.check();
+  await expect(page.getByText(/^Diésel · informado/)).toBeVisible();
+  await expect(page.getByText(/^Bencina 93 · informado/)).toBeHidden();
 });

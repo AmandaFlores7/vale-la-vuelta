@@ -2,9 +2,24 @@
 import Migas from '../../components/Migas.astro';
 import Base from '../../layouts/Base.astro';
 import { NOMBRE, ruta } from '../../config';
-import { sitio } from '../../lib/servidor/sitio';
+import { COMBUSTIBLES } from '../../lib/datos';
+import { peso } from '../../lib/formato';
+import { ETIQUETA } from '../../lib/resumen';
+import { sitio, type Comuna } from '../../lib/servidor/sitio';
+import '../../styles/comunas.css';
 
 const { actualizado, regiones, comunas } = sitio();
+
+// Solo hay precio típico con suficientes bencineras; las demás van al final.
+const tipico = (c: Comuna) => (c.resumen['93']?.concluye ? c.resumen['93'].mediana : Infinity);
+const bencineras = (n: number) => `${n} ${n === 1 ? 'bencinera' : 'bencineras'}`;
+const datos = (c: Comuna) =>
+  Object.fromEntries(
+    COMBUSTIBLES.flatMap((k) => {
+      const r = c.resumen[k];
+      return r ? [[`data-n${k.toLowerCase()}`, r.n], ...(r.concluye ? [[`data-p${k.toLowerCase()}`, r.mediana]] : [])] : [];
+    }),
+  );
 ---
 
 <Base
@@ -13,17 +28,131 @@ const { actualizado, regiones, comunas } = sitio();
   actualizado={actualizado}
   migas={[{ nombre: 'Comunas', camino: 'comunas/' }]}
 >
-  <div class="ancho pagina">
+  <div class="ancho pagina comunas">
     <Migas pasos={[{ nombre: 'Comunas' }]} />
-    <h1>Comunas y regiones</h1>
-    <p>{comunas.length} comunas con precios vigentes, de norte a sur.</p>
-    {regiones.map((r) => (
-      <section aria-labelledby={`r-${r.slug}`}>
-        <h2 id={`r-${r.slug}`}><a href={ruta(`region/${r.slug}/`)}>{r.nombre}</a></h2>
-        <ul class="enlaces">
-          {r.comunas.map((c) => <li><a href={ruta(`comuna/${c.slug}/`)}>{c.nombre}</a></li>)}
-        </ul>
-      </section>
-    ))}
+    <h1>Precios por comuna</h1>
+    <p>Precio típico por litro en {comunas.length} comunas, de menor a mayor en cada región.</p>
+    <input class="buscar" type="search" placeholder="Busca tu comuna" aria-label="Busca tu comuna" autocomplete="off" hidden />
+    <fieldset class="combustibles" hidden>
+      <legend class="oculto">Combustible</legend>
+      {COMBUSTIBLES.map((c) => (
+        <label><input type="radio" name="combustible" value={c} checked={c === '93'} /><span>{ETIQUETA[c]}</span></label>
+      ))}
+    </fieldset>
+    <p class="nota" id="sin-resultados" role="status" hidden>No encontramos esa comuna.</p>
+
+    <div class="reparto">
+      <nav class="lado" aria-label="Regiones" hidden>
+        {regiones.map((r) => (
+          <button type="button" data-region={r.slug} aria-pressed="false">{r.nombre} <small>{r.comunas.length}</small></button>
+        ))}
+      </nav>
+      <label class="elegir-region" hidden>
+        <span class="oculto">Región</span>
+        <select>{regiones.map((r) => <option value={r.slug}>Región: {r.nombre}</option>)}</select>
+      </label>
+      <div>
+        {regiones.map((r) => {
+          const orden = [...r.comunas].sort((a, b) => tipico(a) - tipico(b) || a.nombre.localeCompare(b.nombre, 'es'));
+          return (
+            <section class="region" data-region={r.slug} aria-labelledby={`r-${r.slug}`}>
+              <h2 id={`r-${r.slug}`}>{r.nombre} <a href={ruta(`region/${r.slug}/`)}>Ver ranking de la región</a></h2>
+              <ul class="tarjetas">
+                {orden.map((c, i) => (
+                  <li data-nombre={c.nombre} {...datos(c)}>
+                    <a href={ruta(`comuna/${c.slug}/`)}>
+                      <span class="quien">{c.nombre}<small>{bencineras(c.resumen['93']?.n ?? 0)}</small></span>
+                      <em class="insignia" hidden={i > 0 || tipico(c) === Infinity}>La más barata</em>
+                      <strong class:list={{ pocas: tipico(c) === Infinity }}>{tipico(c) === Infinity ? 'muy pocas' : peso(tipico(c))}</strong>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" class="mas" hidden>Ver las {orden.length} comunas</button>
+            </section>
+          );
+        })}
+      </div>
+    </div>
   </div>
+
+  <script>
+    import { peso } from '../../lib/formato';
+
+    // Sin JavaScript se ven todas las regiones con la 93. Aquí se suman los filtros.
+    const PRIMERAS = 12;
+    const pagina = document.querySelector<HTMLElement>('.comunas')!;
+    const uno = <T extends Element>(s: string) => pagina.querySelector<T>(s)!;
+    const buscar = uno<HTMLInputElement>('.buscar');
+    const selector = uno<HTMLSelectElement>('select');
+    const regiones = [...pagina.querySelectorAll<HTMLElement>('.region')];
+    const botones = [...pagina.querySelectorAll<HTMLButtonElement>('.lado button')];
+    const limpio = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    const enEnlace = location.hash.replace('#r-', '');
+    let region = [enEnlace, 'metropolitana'].find((s) => botones.some((b) => b.dataset.region === s)) ?? botones[0]?.dataset.region;
+    const abiertas = new Set<string>();
+
+    function ordenar(combustible: string) {
+      const k = combustible.toLowerCase();
+      for (const r of regiones) {
+        const lista = r.querySelector('ul')!;
+        const filas = [...lista.children] as HTMLElement[];
+        const precio = (li: HTMLElement) => Number(li.getAttribute(`data-p${k}`) ?? Infinity);
+        filas.sort((a, b) => precio(a) - precio(b) || a.dataset.nombre!.localeCompare(b.dataset.nombre!, 'es'));
+        filas.forEach((li, i) => {
+          const p = precio(li);
+          const n = Number(li.getAttribute(`data-n${k}`) ?? 0);
+          li.querySelector('small')!.textContent = `${n} ${n === 1 ? 'bencinera' : 'bencineras'}`;
+          const cifra = li.querySelector('strong')!;
+          cifra.textContent = p === Infinity ? 'muy pocas' : peso(p);
+          cifra.classList.toggle('pocas', p === Infinity);
+          li.querySelector('em')!.hidden = i > 0 || p === Infinity;
+          lista.append(li);
+        });
+      }
+    }
+
+    function mostrar() {
+      const texto = limpio(buscar.value);
+      let hallazgos = 0;
+      for (const r of regiones) {
+        const slug = r.dataset.region!;
+        const corta = !texto && !abiertas.has(slug);
+        let visibles = 0;
+        r.querySelectorAll<HTMLElement>('li').forEach((li, i) => {
+          li.hidden = texto ? !limpio(li.dataset.nombre!).includes(texto) : corta && i >= PRIMERAS;
+          if (!li.hidden) visibles++;
+        });
+        r.hidden = texto ? !visibles : slug !== region;
+        r.querySelector<HTMLElement>('.mas')!.hidden = !corta || r.querySelectorAll('li').length <= PRIMERAS;
+        if (!r.hidden) hallazgos += visibles;
+      }
+      uno<HTMLElement>('#sin-resultados').hidden = hallazgos > 0;
+      // Al buscar se mira todo el país: el menú de regiones sobra.
+      uno<HTMLElement>('.lado').hidden = !!texto;
+      uno<HTMLElement>('.elegir-region').hidden = !!texto;
+      uno('.reparto').classList.toggle('con-lado', !texto);
+      selector.value = region!;
+      for (const b of botones) b.setAttribute('aria-pressed', String(b.dataset.region === region));
+    }
+
+    function elegirRegion(slug: string) {
+      region = slug;
+      history.replaceState(null, '', `#r-${slug}`);
+      mostrar();
+    }
+
+    buscar.hidden = false;
+    uno<HTMLElement>('.combustibles').hidden = false;
+    buscar.addEventListener('input', mostrar);
+    selector.addEventListener('change', () => elegirRegion(selector.value));
+    for (const b of botones) b.addEventListener('click', () => elegirRegion(b.dataset.region!));
+    for (const r of regiones) r.querySelector('.mas')!.addEventListener('click', () => (abiertas.add(r.dataset.region!), mostrar()));
+    pagina.querySelectorAll<HTMLInputElement>('input[name="combustible"]').forEach((i) =>
+      i.addEventListener('change', () => (ordenar(i.value), mostrar())),
+    );
+    // Al volver atrás, el navegador puede conservar el combustible marcado.
+    ordenar(uno<HTMLInputElement>('input[name="combustible"]:checked').value);
+    mostrar();
+  </script>
 </Base>
