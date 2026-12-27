@@ -187,7 +187,6 @@
 .calc.inicio .veredicto h2 { font-size: clamp(3.4rem, 17vw, 5.5rem); letter-spacing: -0.02em; }
 .calc.inicio .veredicto.neutro h2 { font-size: 1.8rem; }
 .calc.inicio .donde { font-weight: 400; color: var(--mut); }
-.calc.inicio .donde.ejemplo { background: var(--nota); color: var(--ink); font-weight: 600; border-radius: 999px; padding: 6px 14px; }
 .calc.inicio .clave { color: var(--mut); font-size: 1.7rem; font-weight: 400; }
 .calc.inicio .letra { color: var(--mut); }
 .calc.inicio .ir { align-self: stretch; justify-content: center; background: var(--ink); color: var(--bg); margin-top: 12px; }

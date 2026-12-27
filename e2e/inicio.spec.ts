@@ -16,11 +16,12 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(HORA_DE_LOS_DATOS.getTime() + 2 * 36e5));
 });
 
-test('muestra un veredicto de ejemplo y lo cambia con la comuna y el combustible', async ({ page }) => {
+test('sin ubicación pregunta dónde estás y responde al elegir comuna', async ({ page }) => {
   await mapaDePrueba(page);
   await page.goto('./');
-  await expect(veredicto(page)).toBeVisible();
-  await expect(page.getByText('Ejemplo desde Ñuñoa')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Dónde estás?' })).toBeVisible();
+  await expect(page.getByText('No pudimos ubicarte')).toBeVisible();
+  await expect(veredicto(page)).toHaveCount(0);
   await expect(page.getByText('Precios descargados hace 2 h.')).toBeVisible();
 
   await page.getByLabel('Tu comuna').fill('providencia');
@@ -35,9 +36,17 @@ test('muestra un veredicto de ejemplo y lo cambia con la comuna y el combustible
   await expect(page.getByRole('radio', { name: 'Diésel' })).toBeChecked();
 });
 
+test('al entrar pide la ubicación y responde sin tocar nada', async ({ page, context }) => {
+  await mapaDePrueba(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -33.4567, longitude: -70.5987 });
+  await page.goto('./');
+  await expect(veredicto(page).getByText('Desde tu ubicación')).toBeVisible();
+});
+
 test('la lista tiene precios con punto de miles y se puede ver completa', async ({ page }) => {
   await mapaDePrueba(page);
-  await page.goto('./');
+  await page.goto('./?comuna=nunoa');
   const filas = page.getByRole('region', { name: 'De la que más conviene en adelante' }).getByRole('listitem');
   await expect(filas).toHaveCount(5);
   await expect(filas.first()).toContainText(/\$1\.\d{3}/);
@@ -95,7 +104,7 @@ test('avisa si los datos tienen más de 24 horas', async ({ page }) => {
 
 test('si el mapa falla, todo lo demás funciona', async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/**', (r) => r.abort());
-  await page.goto('./');
+  await page.goto('./?comuna=nunoa');
   await expect(veredicto(page)).toBeVisible();
   await page.locator('.zona-mapa').scrollIntoViewIfNeeded();
   await expect(page.getByText('No pudimos cargar el mapa')).toBeVisible();
@@ -105,14 +114,14 @@ test('si el mapa falla, todo lo demás funciona', async ({ page }) => {
 
 test('el mapa carga y marca la que conviene o la cercana', async ({ page }) => {
   await mapaDePrueba(page);
-  await page.goto('./');
+  await page.goto('./?comuna=nunoa');
   await page.locator('.zona-mapa').scrollIntoViewIfNeeded();
   await expect(page.locator('.marca-mapa.mejor')).toBeVisible();
 });
 
 test('no se desborda hacia los lados', async ({ page }) => {
   await mapaDePrueba(page);
-  await page.goto('./');
+  await page.goto('./?comuna=nunoa');
   await expect(veredicto(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
@@ -121,7 +130,7 @@ for (const tema of ['light', 'dark'] as const) {
   test(`sin problemas de accesibilidad detectables (${tema})`, async ({ page }) => {
     await mapaDePrueba(page);
     await page.emulateMedia({ colorScheme: tema });
-    await page.goto('./');
+    await page.goto('./?comuna=nunoa');
     await expect(veredicto(page)).toBeVisible();
     await page.getByText('Descuentos y tu tiempo').click();
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();

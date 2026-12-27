@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { COMUNA_EJEMPLO, MIN_PARA_CONCLUIR, RADIO_KM, ruta } from '../config';
+  import { MIN_PARA_CONCLUIR, RADIO_KM, ruta } from '../config';
   import { comparar, TEXTO_VEREDICTO, type Evaluada } from '../lib/calculo';
   import {
     buscarComuna,
@@ -25,7 +25,7 @@
   import '../styles/calculadora.css';
 
   interface Lugar {
-    tipo: 'ejemplo' | 'comuna' | 'gps' | 'mapa';
+    tipo: 'comuna' | 'gps' | 'mapa';
     lat: number;
     lon: number;
     nombre: string;
@@ -105,21 +105,25 @@
     visibles = PRIMERAS;
   }
 
-  function usarUbicacion() {
+  /** La automática, al entrar, no bloquea el botón ni pisa lo que ya se eligió o escribió. */
+  function usarUbicacion(automatica = false) {
+    const tarde = () => automatica && (lugar !== null || textoComuna !== '');
     avisoUbicacion = '';
     if (!navigator.geolocation) {
       avisoUbicacion = 'Tu navegador no permite ubicarte. Escribe tu comuna.';
       return;
     }
-    buscandoUbicacion = true;
+    buscandoUbicacion = !automatica;
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         buscandoUbicacion = false;
+        if (tarde()) return;
         textoComuna = '';
         lugar = { tipo: 'gps', lat: coords.latitude, lon: coords.longitude, nombre: 'tu ubicación' };
       },
       () => {
         buscandoUbicacion = false;
+        if (tarde()) return;
         avisoUbicacion = 'No pudimos ubicarte. Escribe tu comuna.';
       },
       { timeout: 10_000, maximumAge: 60_000 },
@@ -136,12 +140,11 @@
       if (deEnlace) textoComuna = deEnlace.nombre;
       // Lo escrito mientras llegaban los precios puede estar incompleto.
       else if (document.activeElement?.id !== 'comuna') textoComuna = buscarComuna(comunas, textoComuna, true)?.nombre ?? textoComuna;
-      const inicial = buscarComuna(comunas, textoComuna) ?? buscarComuna(comunas, COMUNA_EJEMPLO) ?? comunas[0];
-      if (inicial) {
-        const esEjemplo = !textoComuna;
-        lugar = { tipo: esEjemplo ? 'ejemplo' : 'comuna', lat: inicial.lat, lon: inicial.lon, nombre: inicial.nombre };
-      }
+      const inicial = buscarComuna(comunas, textoComuna);
+      if (inicial) lugar = { tipo: 'comuna', lat: inicial.lat, lon: inicial.lon, nombre: inicial.nombre };
       carga = 'lista';
+      // Sin comuna guardada ni en el enlace, se pide la ubicación de inmediato.
+      if (!lugar && !textoComuna) usarUbicacion(true);
     } catch {
       carga = 'error';
     }
@@ -220,7 +223,7 @@
           <datalist id="comunas">
             {#each comunas as c (c.codigo)}<option value={c.nombre}></option>{/each}
           </datalist>
-          <button type="button" onclick={usarUbicacion} disabled={buscandoUbicacion || carga !== 'lista'}>
+          <button type="button" onclick={() => usarUbicacion()} disabled={buscandoUbicacion || carga !== 'lista'}>
             {buscandoUbicacion ? 'Ubicándote…' : 'Usar mi ubicación'}
           </button>
         </div>
@@ -242,8 +245,11 @@
         <h2 id="titulo-veredicto">No pudimos cargar los precios</h2>
         <p>Revisa tu conexión.</p>
         <button type="button" onclick={cargarDatos}>Intentar de nuevo</button>
-      {:else if carga === 'cargando' || !lugar}
-        <h2 id="titulo-veredicto">Sacando la cuenta…</h2>
+      {:else if carga === 'cargando'}
+        <h2 id="titulo-veredicto">Cargando precios…</h2>
+      {:else if !lugar}
+        <h2 id="titulo-veredicto">¿Dónde estás?</h2>
+        <p>Permite usar tu ubicación o escribe tu comuna. También puedes tocar un punto en el mapa.</p>
       {:else if !resultado}
         <h2 id="titulo-veredicto">No hay precios cerca</h2>
         <p>No encontramos {NOMBRE_COMBUSTIBLE[prefs.combustible]} a menos de {RADIO_KM} km de {lugar.nombre}. Cambia de combustible o de lugar.</p>
@@ -260,9 +266,7 @@
         {@const destino = quedate ? cercana : mejor}
         <!-- Si conviene quedarse, la cuenta explica por qué no vale la pena ir a la más barata. -->
         {@const otra = quedate ? (masBarata && masBarata.precioFinal < cercana.precioFinal ? masBarata : null) : mejor}
-        <p class="donde" class:ejemplo={lugar.tipo === 'ejemplo'}>
-          {lugar.tipo === 'ejemplo' ? `Ejemplo desde ${lugar.nombre}: elige tu comuna` : `Desde ${lugar.nombre}`}
-        </p>
+        <p class="donde">Desde {lugar.nombre}</p>
         <h2 id="titulo-veredicto">{TEXTO_VEREDICTO[resultado.veredicto]}</h2>
         <p class="clave">
           {#if quedate}
@@ -310,33 +314,35 @@
     </section>
     <p class="oculto" aria-live="polite">{resumen}</p>
 
-    <section class="listado" aria-labelledby="titulo-lista">
-      <h2 id="titulo-lista">{concluye ? 'De la que más conviene en adelante' : 'Precios cerca'}</h2>
-      <ol>
-        {#each lista as e (e.estacion.id)}
-          <li class:destacada={concluye && e === resultado?.mejor}>
-            <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
-              <strong>{peso(e.precioFinal)}</strong>
-              <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
-              <i
-                class="barra"
-                class:pierde={e.ahorro < 0}
-                style:--ancho="{concluye ? (Math.abs(e.ahorro) / tope) * 50 : 0}%"
-                aria-hidden="true"></i>
-              <em class:pierde={concluye && e.ahorro < 0}>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
-            </a>
-          </li>
-        {/each}
-      </ol>
-      {#if candidatas.length > visibles}
-        <button type="button" onclick={() => (visibles = siguienteTanda(visibles))}>
-          Ver más ({visibles} de {candidatas.length})
-        </button>
-      {/if}
-      {#if visibles > PRIMERAS && candidatas.length > PRIMERAS}
-        <button type="button" onclick={() => (visibles = PRIMERAS)}>Ver menos</button>
-      {/if}
-    </section>
+    {#if resultado}
+      <section class="listado" aria-labelledby="titulo-lista">
+        <h2 id="titulo-lista">{concluye ? 'De la que más conviene en adelante' : 'Precios cerca'}</h2>
+        <ol>
+          {#each lista as e (e.estacion.id)}
+            <li class:destacada={concluye && e === resultado?.mejor}>
+              <a href={comoLlegar(e.estacion)} rel="noopener noreferrer">
+                <strong>{peso(e.precioFinal)}</strong>
+                <span>{e.estacion.marca}<small>{e.estacion.direccion}, {e.estacion.comuna}</small></span>
+                <i
+                  class="barra"
+                  class:pierde={e.ahorro < 0}
+                  style:--ancho="{concluye ? (Math.abs(e.ahorro) / tope) * 50 : 0}%"
+                  aria-hidden="true"></i>
+                <em class:pierde={concluye && e.ahorro < 0}>{diferencia(e)}<small>a {kilometros(e.estacion.km)}</small></em>
+              </a>
+            </li>
+          {/each}
+        </ol>
+        {#if candidatas.length > visibles}
+          <button type="button" onclick={() => (visibles = siguienteTanda(visibles))}>
+            Ver más ({visibles} de {candidatas.length})
+          </button>
+        {/if}
+        {#if visibles > PRIMERAS && candidatas.length > PRIMERAS}
+          <button type="button" onclick={() => (visibles = PRIMERAS)}>Ver menos</button>
+        {/if}
+      </section>
+    {/if}
 
     <Mapa activo={carga === 'lista'} {vista} {rango} ayuda="Toca el mapa para mover tu punto. El mapa pide a su proveedor las imágenes de la zona que ves." alElegirPunto={elegirPunto} />
   </div>
@@ -344,6 +350,6 @@
 
 {#if !veredictoVisible && resultado && concluye}
   <button type="button" class="flotante" onclick={() => tarjeta?.scrollIntoView({ behavior: 'smooth' })}>
-    <span>{lugar?.tipo === 'ejemplo' ? 'Ejemplo: ' : ''}{resumen}</span><span>Ver</span>
+    <span>{resumen}</span><span>Ver</span>
   </button>
 {/if}
