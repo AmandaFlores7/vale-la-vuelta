@@ -106,6 +106,17 @@
   }
 
   /** La automática, al entrar, no bloquea el botón ni pisa lo que ya se eligió o escribió. */
+  // La lista del navegador se filtra por lo escrito: con una comuna puesta no muestra las demás.
+  // Por eso el campo se vacía al entrar y se repone al salir si no se eligió otra.
+  function abrirLista(campo: HTMLInputElement) {
+    if (lugar?.tipo === 'comuna' && textoComuna === lugar.nombre) textoComuna = '';
+    else campo.select();
+  }
+
+  function cerrarLista() {
+    if (!textoComuna && lugar?.tipo === 'comuna') textoComuna = lugar.nombre;
+  }
+
   function usarUbicacion(automatica = false) {
     const tarde = () => automatica && (lugar !== null || textoComuna !== '');
     avisoUbicacion = '';
@@ -214,11 +225,12 @@
             id="comuna"
             list="comunas"
             autocomplete="off"
-            placeholder="Tu comuna"
+            placeholder={lugar?.tipo === 'comuna' ? lugar.nombre : 'Tu comuna'}
             bind:value={textoComuna}
             oninput={() => elegirComuna(false)}
             onchange={() => elegirComuna(true)}
-            onfocus={(e) => e.currentTarget.select()}
+            onfocus={(e) => abrirLista(e.currentTarget)}
+            onblur={cerrarLista}
           />
           <datalist id="comunas">
             {#each comunas as c (c.codigo)}<option value={c.nombre}></option>{/each}

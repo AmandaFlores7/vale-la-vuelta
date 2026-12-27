@@ -92,3 +92,15 @@ for (const tema of ['light', 'dark'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('un campo ya elegido se vacía al entrar, para ver todas las comunas', async ({ page }) => {
+  await page.goto('./ruta/');
+  await viaje(page);
+  await expect(veredicto(page)).toBeVisible();
+  const campo = page.getByLabel('Sales de');
+  await campo.click();
+  await expect(campo).toHaveValue('');
+  await expect(veredicto(page).getByText('De Ñuñoa a Providencia')).toBeVisible();
+  await page.getByLabel('Vas a').click();
+  await expect(campo).toHaveValue('Ñuñoa');
+});

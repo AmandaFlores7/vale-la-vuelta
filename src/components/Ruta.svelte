@@ -96,6 +96,18 @@
     if (cual === 'origen') avisoUbicacion = '';
   }
 
+  // La lista del navegador se filtra por lo escrito: con una comuna puesta no muestra las demás.
+  // Por eso el campo se vacía al entrar y se repone al salir si no se eligió otra.
+  function abrirLista(cual: Extremo, campo: HTMLInputElement) {
+    if (textos[cual] && textos[cual] === lugares[cual]?.nombre) textos[cual] = '';
+    else campo.select();
+  }
+
+  function cerrarLista(cual: Extremo) {
+    const nombreElegido = lugares[cual]?.nombre;
+    if (!textos[cual] && comunas.some((c) => c.nombre === nombreElegido)) textos[cual] = nombreElegido!;
+  }
+
   function elegirPunto(lat: number, lon: number) {
     textos[marcar] = '';
     fijar(marcar, { lat, lon, nombre: marcar === 'origen' ? 'el origen que marcaste' : 'el destino que marcaste' });
@@ -194,13 +206,14 @@
             id={cual}
             list="comunas"
             autocomplete="off"
-            placeholder="Escribe la comuna"
+            placeholder={lugares[cual]?.nombre ?? 'Escribe la comuna'}
             bind:value={textos[cual]}
             oninput={() => elegirComuna(cual, false)}
             onchange={() => elegirComuna(cual, true)}
-            onfocus={(e) => e.currentTarget.select()}
+            onfocus={(e) => abrirLista(cual, e.currentTarget)}
+            onblur={() => cerrarLista(cual)}
           />
-          {#if lugares[cual] && !textos[cual]}<p class="letra">Elegido: {lugares[cual]!.nombre}.</p>{/if}
+          {#if lugares[cual] && !textos[cual] && !comunas.some((c) => c.nombre === lugares[cual]!.nombre)}<p class="letra">Elegido: {lugares[cual]!.nombre}.</p>{/if}
         </div>
       {/each}
       <datalist id="comunas">
